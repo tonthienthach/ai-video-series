@@ -1,0 +1,32 @@
+{
+  "Narrator": {
+    "description": "Vietnamese dramatic sci-fi narrator voice, deep and calm",
+    "ref_url": "",
+    "voice_code": "vi-VN-NamMinhNeural",
+    "vbee_voice_code": "hn_male_manhdung_news_48k-fhg"
+  },
+  "Aria Voss": {
+    "description": "Colonel Aria Voss, 29-year-old female fleet commander, sharp resolute features, tied-back dark hair, wearing a dark navy blue and steel-gray futuristic GCA military officer uniform with subtle cyan rank insignia, stylized realistic 3D animated film character",
+    "ref_url": "",
+    "voice_code": "vi-VN-HoaiMyNeural",
+    "vbee_voice_code": "hn_female_ngochuyen_full_48k-fhg"
+  },
+  "Kael Ren": {
+    "description": "Ensign Kael Ren, 22-year-old male fighter pilot, determined eyes, short messy dark hair, wearing a weathered steel-gray and cold navy blue flight suit with tactical harness, stylized realistic 3D animated film character",
+    "ref_url": "",
+    "voice_code": "vi-VN-NamMinhNeural",
+    "vbee_voice_code": "hn_male_manhdung_news_48k-fhg"
+  },
+  "Marcus Hale": {
+    "description": "Admiral Marcus Hale, seasoned older male fleet admiral in his late 50s, silver-streaked hair, stoic commanding expression, wearing a high-collared dark navy blue GCA Admiral uniform with metallic trim, stylized realistic 3D animated film character",
+    "ref_url": "",
+    "voice_code": "vi-VN-NamMinhNeural",
+    "vbee_voice_code": "hn_male_manhdung_news_48k-fhg"
+  },
+  "Kẻ Quan Sát": {
+    "description": "The Observer, enigmatic Abyss alien commander, tall humanoid silhouette clad in organic black biomechanical armor with subtle crimson glowing energy seams and glowing eyes, intimidating ancient presence, stylized realistic 3D animated film character",
+    "ref_url": "",
+    "voice_code": "vi-VN-NamMinhNeural",
+    "vbee_voice_code": "hn_male_manhdung_news_48k-fhg"
+  }
+}

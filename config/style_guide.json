@@ -1,0 +1,17 @@
+{
+  "visual_style": "cinematic anime illustration, warm lighting, rich colors, 4k detailed background, Studio Ghibli inspired atmosphere",
+  "aspect_ratio": "9:16",
+  "bgm_volume": 0.15,
+  "tts_provider": "edge",
+  "concurrency": 3,
+  "subtitle": {
+    "enabled": true,
+    "font_name": "Arial",
+    "font_size": 11,
+    "max_chars_per_line": 38,
+    "primary_color": "&H00FFFFFF",
+    "outline_color": "&H00000000",
+    "outline": 2,
+    "margin_v": 45
+  }
+}

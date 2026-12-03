@@ -1,0 +1,21 @@
+{
+  "series_name": "Ashes of the Universe (Vũ Trụ Tro Tàn)",
+  "style_doc": "docs/styles/ashes_of_the_universe.md",
+  "visual_style": "high-end cinematic 3D animated science-fiction military space opera film still, mature dark atmospheric storytelling, deep space black, cold navy blue and steel gray human military tech, crimson red enemy accents, subtle cyan holographic interfaces, volumetric lighting, dramatic rim lighting, deep shadows, physically believable metallic textures, NOT anime, NOT 2D cartoon, NOT video game screenshot",
+  "prompt_suffix": "cinematic 3D animated sci-fi movie frame, volumetric lighting, dramatic rim lighting, deep space black, cold navy blue and steel gray, crimson accents, realistic textures, no text, no watermark",
+  "negative_constraints": "anime, manga, 2D cartoon, flat vector, cheap mobile-game graphics, plastic skin, excessive neon cyberpunk, oversaturated colors, distorted anatomy, text, logos, watermarks",
+  "aspect_ratio": "16:9",
+  "bgm_volume": 0.15,
+  "tts_provider": "edge",
+  "concurrency": 3,
+  "subtitle": {
+    "enabled": true,
+    "font_name": "Arial",
+    "font_size": 15,
+    "max_chars_per_line": 52,
+    "primary_color": "&H00FFFFFF",
+    "outline_color": "&H00000000",
+    "outline": 2,
+    "margin_v": 35
+  }
+}

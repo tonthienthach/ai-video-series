@@ -1,0 +1,20 @@
+{
+  "Narrator": {
+    "description": "Vietnamese storyteller voice, calm and warm",
+    "ref_url": "",
+    "voice_code": "vi-VN-HoaiMyNeural",
+    "vbee_voice_code": "hn_female_ngochuyen_full_48k-fhg"
+  },
+  "Minh": {
+    "description": "A 22-year-old Vietnamese young man, messy black hair, wearing a faded denim jacket over a white t-shirt, carrying a vintage backpack",
+    "ref_url": "",
+    "voice_code": "vi-VN-NamMinhNeural",
+    "vbee_voice_code": "hn_male_manhdung_news_48k-fhg"
+  },
+  "Lan": {
+    "description": "A 21-year-old Vietnamese young woman, shoulder-length black hair, wearing a soft cream cardigan and holding a small notebook",
+    "ref_url": "",
+    "voice_code": "vi-VN-HoaiMyNeural",
+    "vbee_voice_code": "hn_female_ngochuyen_full_48k-fhg"
+  }
+}
