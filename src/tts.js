@@ -192,24 +192,30 @@ function resolveVoiceForScene(provider, characterRef, characters = {}) {
   const charConfig = characterRef ? characters[characterRef] : null;
 
   if (provider === "vbee") {
-    return (
-      charConfig?.vbee_voice_code ||
-      (charConfig?.voice_code && !charConfig.voice_code.includes("Neural")
-        ? charConfig.voice_code
-        : null) ||
-      process.env.VBEE_VOICE_CODE ||
-      "hn_female_ngochuyen_full_48k-fhg"
-    );
+    return {
+      voice:
+        charConfig?.vbee_voice_code ||
+        (charConfig?.voice_code && !charConfig.voice_code.includes("Neural")
+          ? charConfig.voice_code
+          : null) ||
+        process.env.VBEE_VOICE_CODE ||
+        "hn_female_ngochuyen_full_48k-fhg",
+      rate: undefined,
+      pitch: undefined,
+    };
   }
 
   // Provider "edge"
-  return (
-    (charConfig?.voice_code && charConfig.voice_code.includes("Neural")
-      ? charConfig.voice_code
-      : null) ||
-    process.env.EDGE_VOICE ||
-    "vi-VN-HoaiMyNeural"
-  );
+  return {
+    voice:
+      (charConfig?.voice_code && charConfig.voice_code.includes("Neural")
+        ? charConfig.voice_code
+        : null) ||
+      process.env.EDGE_VOICE ||
+      "vi-VN-HoaiMyNeural",
+    rate: charConfig?.rate,
+    pitch: charConfig?.pitch,
+  };
 }
 
 /**
@@ -256,10 +262,14 @@ export async function generateSceneAudio({
     throw new Error(`Scene ${scene.scene_id} không có nội dung narration.`);
   }
 
-  const voice = resolveVoiceForScene(provider, scene.character_ref, characters);
+  const { voice, rate, pitch } = resolveVoiceForScene(
+    provider,
+    scene.character_ref,
+    characters
+  );
 
   console.log(
-    `[TTS] Scene ${scene.scene_id} (${provider} | voice=${voice}): đang tạo audio...`
+    `[TTS] Scene ${scene.scene_id} (${provider} | voice=${voice}${rate ? ` rate=${rate}` : ""}${pitch ? ` pitch=${pitch}` : ""}): đang tạo audio...`
   );
 
   if (provider === "vbee") {
@@ -274,6 +284,8 @@ export async function generateSceneAudio({
         text: scene.narration,
         outputPath,
         voice,
+        rate,
+        pitch,
       })
     );
   } else {

@@ -98,10 +98,24 @@ export async function generateStoryboard({
       const docAbsPath = path.resolve(process.cwd(), styleGuide.style_doc);
       const docContent = await fs.readFile(docAbsPath, "utf-8");
       if (docContent.trim()) {
-        styleDocSection = `\n\n### Master Visual Style Guide (${styleGuide.style_doc}):\n${docContent.trim()}`;
+        styleDocSection += `\n\n### Master Visual Style Guide (${styleGuide.style_doc}):\n${docContent.trim()}`;
       }
     } catch {
       // Bỏ qua nếu không đọc được file style_doc
+    }
+  }
+  if (styleGuide.character_bible) {
+    try {
+      const bibleAbsPath = path.resolve(
+        process.cwd(),
+        styleGuide.character_bible
+      );
+      const bibleContent = await fs.readFile(bibleAbsPath, "utf-8");
+      if (bibleContent.trim()) {
+        styleDocSection += `\n\n### Master Character Bible (${styleGuide.character_bible}):\n${bibleContent.trim()}`;
+      }
+    } catch {
+      // Bỏ qua nếu không đọc được file character_bible
     }
   }
 
@@ -114,7 +128,7 @@ Quy tắc bắt buộc:
     styleGuide.negative_constraints
       ? ` Tuyệt đối tránh: ${styleGuide.negative_constraints}.`
       : ""
-  } Nếu cảnh có nhân vật trong danh sách characters, phải mô tả đúng ngoại hình của nhân vật đó.
+  } Nếu cảnh có nhân vật trong danh sách characters, BẮT BUỘC giữ nguyên 100% đặc điểm nhận dạng (tóc, mắt, vết sẹo/nốt ruồi, tuổi, trang phục, phù hiệu) theo trường "visual_lock" / "description" của nhân vật đó, tuyệt đối KHÔNG tự ý thay đổi.
 3. "camera_effect": Chọn đúng 1 trong 4 giá trị ("zoom_in", "zoom_out", "pan_left", "pan_right") phù hợp với nhịp điệu và bố cục cảnh (nên xen kẽ đa dạng giữa các cảnh).
 4. "character_ref": Ghi đúng tên key nhân vật trong characters.json nếu cảnh có nhân vật đó phát ngôn hoặc là nhân vật trung tâm; nếu chỉ là lời dẫn chuyện chung thì ghi "Narrator".${styleDocSection}`;
 
@@ -172,15 +186,28 @@ ${scriptContent}`;
 
   const validEffects = new Set(["zoom_in", "zoom_out", "pan_left", "pan_right"]);
 
-  // Chuẩn hóa scene_id tuần tự từ 1
+  // Chuẩn hóa scene_id tuần tự từ 1 và khóa tạo hình nhân vật (anti-drift)
   const normalized = scenes.map((scene, idx) => {
     const effect = String(scene.camera_effect || "").trim();
+    const characterRef = String(scene.character_ref || "Narrator").trim();
+    let imagePrompt = String(scene.image_prompt || "").trim();
+
+    if (styleGuide.strict_character_lock) {
+      const charLock = characters?.[characterRef]?.visual_lock?.trim();
+      if (
+        charLock &&
+        !imagePrompt.toLowerCase().includes(charLock.slice(0, 30).toLowerCase())
+      ) {
+        imagePrompt = `${charLock}, ${imagePrompt}`;
+      }
+    }
+
     return {
       scene_id: Number(scene.scene_id) || idx + 1,
       narration: String(scene.narration || "").trim(),
-      image_prompt: String(scene.image_prompt || "").trim(),
+      image_prompt: imagePrompt,
       camera_effect: validEffects.has(effect) ? effect : "zoom_in",
-      character_ref: String(scene.character_ref || "Narrator").trim(),
+      character_ref: characterRef,
     };
   });
 

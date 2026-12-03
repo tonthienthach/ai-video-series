@@ -1,32 +1,74 @@
 {
   "Narrator": {
     "description": "Vietnamese dramatic sci-fi narrator voice, deep and calm",
+    "visual_lock": "",
     "ref_url": "",
     "voice_code": "vi-VN-NamMinhNeural",
+    "rate": "-4%",
+    "pitch": "-4Hz",
     "vbee_voice_code": "hn_male_manhdung_news_48k-fhg"
   },
   "Aria Voss": {
-    "description": "Colonel Aria Voss, 29-year-old female fleet commander, sharp resolute features, tied-back dark hair, wearing a dark navy blue and steel-gray futuristic GCA military officer uniform with subtle cyan rank insignia, stylized realistic 3D animated film character",
+    "description": "Colonel Aria Voss, 29-year-old female commander of battleship Aegis-01",
+    "visual_lock": "Aria Voss, 29-year-old athletic adult female, oval face with sharp refined features, cold gray-blue eyes, short dark brown hair ending at nape framing her face, fair skin, small distinctive scar above left eyebrow, wearing dark navy-blue futuristic military commander uniform with high silver-trimmed collar, silver colonel insignia on both shoulders, blue star alliance emblem on left chest, black tactical belt",
     "ref_url": "",
     "voice_code": "vi-VN-HoaiMyNeural",
+    "rate": "-5%",
+    "pitch": "-4Hz",
     "vbee_voice_code": "hn_female_ngochuyen_full_48k-fhg"
   },
   "Kael Ren": {
-    "description": "Ensign Kael Ren, 22-year-old male fighter pilot, determined eyes, short messy dark hair, wearing a weathered steel-gray and cold navy blue flight suit with tactical harness, stylized realistic 3D animated film character",
+    "description": "Second Lieutenant Kael Ren, 22-year-old fighter pilot and reconnaissance specialist",
+    "visual_lock": "Kael Ren, 22-year-old athletic young male, angular youthful face, warm amber-brown eyes, thick eyebrows, dark brown slightly messy hair with swept side fringe, small distinctive mole on right cheek, wearing dark charcoal-gray and navy-blue futuristic flight suit with reinforced shoulder chest and forearm armor, Galactic Coalition insignia on left shoulder, pilot harness",
     "ref_url": "",
     "voice_code": "vi-VN-NamMinhNeural",
+    "rate": "+8%",
+    "pitch": "+4Hz",
     "vbee_voice_code": "hn_male_manhdung_news_48k-fhg"
   },
   "Marcus Hale": {
-    "description": "Admiral Marcus Hale, seasoned older male fleet admiral in his late 50s, silver-streaked hair, stoic commanding expression, wearing a high-collared dark navy blue GCA Admiral uniform with metallic trim, stylized realistic 3D animated film character",
+    "description": "Grand Admiral Marcus Hale, 61-year-old commander of the Galactic Coalition fleet",
+    "visual_lock": "Marcus Hale, 61-year-old lean strong older male, angular mature face with natural age lines, pale blue eyes, fully silver hair combed backward, short neatly trimmed silver beard, subtle distinctive scar on right temple, wearing formal midnight-blue futuristic admiral uniform with high collar, metallic silver admiral insignia, military medals on left chest, long structured military coat",
     "ref_url": "",
     "voice_code": "vi-VN-NamMinhNeural",
+    "rate": "-10%",
+    "pitch": "-8Hz",
+    "vbee_voice_code": "hn_male_manhdung_news_48k-fhg"
+  },
+  "The Observer": {
+    "description": "The Observer (Kẻ Quan Sát), towering 215cm Abyss Empire alien commander",
+    "visual_lock": "The Observer, towering 215cm humanoid alien with elongated limbs, broad shoulders and narrow waist, smooth hairless alien head, two pale violet glowing eyes, no visible human mouth, seamless black biomechanical armor fused with living tissue, thin dark crimson glowing energy veins beneath the armor",
+    "ref_url": "",
+    "voice_code": "vi-VN-NamMinhNeural",
+    "rate": "-18%",
+    "pitch": "-14Hz",
     "vbee_voice_code": "hn_male_manhdung_news_48k-fhg"
   },
   "Kẻ Quan Sát": {
-    "description": "The Observer, enigmatic Abyss alien commander, tall humanoid silhouette clad in organic black biomechanical armor with subtle crimson glowing energy seams and glowing eyes, intimidating ancient presence, stylized realistic 3D animated film character",
+    "description": "Alias for The Observer, towering 215cm Abyss Empire alien commander",
+    "visual_lock": "The Observer, towering 215cm humanoid alien with elongated limbs, broad shoulders and narrow waist, smooth hairless alien head, two pale violet glowing eyes, no visible human mouth, seamless black biomechanical armor fused with living tissue, thin dark crimson glowing energy veins beneath the armor",
     "ref_url": "",
     "voice_code": "vi-VN-NamMinhNeural",
+    "rate": "-18%",
+    "pitch": "-14Hz",
+    "vbee_voice_code": "hn_male_manhdung_news_48k-fhg"
+  },
+  "Elias Ward": {
+    "description": "Elias Ward, 48-year-old commander of military observation station Outpost-17",
+    "visual_lock": "Elias Ward, 48-year-old slightly stocky adult male, broad square face, dark brown eyes, short military black hair with subtle silver-gray at both temples, slight tiredness beneath eyes, small distinctive scar beneath chin, wearing charcoal-gray futuristic station command uniform with Galactic Coalition blue emblem on left chest, shoulder rank insignia, integrated military earpiece",
+    "ref_url": "",
+    "voice_code": "vi-VN-NamMinhNeural",
+    "rate": "-3%",
+    "pitch": "-5Hz",
+    "vbee_voice_code": "hn_male_manhdung_news_48k-fhg"
+  },
+  "Noah Chen": {
+    "description": "Noah Chen, 26-year-old radar and sensor operator at Outpost-17",
+    "visual_lock": "Noah Chen, 26-year-old slim adult male, slightly elongated youthful face, dark brown eyes, short black hair with subtly raised front, small distinctive mole beneath left eye, transparent futuristic augmented-reality glasses with subtle cyan HUD reflections, wearing gray-blue technical operations uniform with low collar, communication headset, compact wrist-mounted data interface",
+    "ref_url": "",
+    "voice_code": "vi-VN-NamMinhNeural",
+    "rate": "+3%",
+    "pitch": "+2Hz",
     "vbee_voice_code": "hn_male_manhdung_news_48k-fhg"
   }
 }
