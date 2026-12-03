@@ -288,32 +288,55 @@ async function main() {
   }
 
   const episodeName = path.basename(scriptPath, path.extname(scriptPath));
-  const episodeDir = path.join(__dirname, "output", episodeName);
+  const parentDirName = path.basename(path.dirname(scriptPath));
+  const rootScriptDirs = new Set(["scripts", "kich_ban", path.basename(__dirname)]);
+  const seriesName = rootScriptDirs.has(parentDirName) ? null : parentDirName;
+
+  const episodeDir = seriesName
+    ? path.join(__dirname, "output", seriesName, episodeName)
+    : path.join(__dirname, "output", episodeName);
   const dirs = await ensureEpisodeDirs(episodeDir);
 
-  async function resolveConfigPath(explicitOpt, perScriptPath, defaultPath) {
+  async function resolveConfigPath(
+    explicitOpt,
+    perEpisodePath,
+    perSeriesPath,
+    defaultPath
+  ) {
     if (explicitOpt) {
       return path.resolve(process.cwd(), explicitOpt);
     }
-    try {
-      await fs.access(perScriptPath);
-      return perScriptPath;
-    } catch {
-      return defaultPath;
+    for (const candidate of [perEpisodePath, perSeriesPath].filter(Boolean)) {
+      try {
+        await fs.access(candidate);
+        return candidate;
+      } catch {
+        // Thử đường dẫn tiếp theo
+      }
     }
+    return defaultPath;
   }
 
   const stylePath = await resolveConfigPath(
     opts.style,
     path.join(__dirname, "config", "styles", `${episodeName}.json`),
+    seriesName
+      ? path.join(__dirname, "config", "styles", `${seriesName}.json`)
+      : null,
     path.join(__dirname, "config", "style_guide.json")
   );
   const charactersPath = await resolveConfigPath(
     opts.characters,
     path.join(__dirname, "config", "characters", `${episodeName}.json`),
+    seriesName
+      ? path.join(__dirname, "config", "characters", `${seriesName}.json`)
+      : null,
     path.join(__dirname, "config", "characters.json")
   );
 
+  if (seriesName) {
+    console.log(`[Config] Series    : ${seriesName}`);
+  }
   console.log(`[Config] Style     : ${path.relative(__dirname, stylePath)}`);
   console.log(`[Config] Characters: ${path.relative(__dirname, charactersPath)}`);
 

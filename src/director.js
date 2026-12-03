@@ -143,35 +143,63 @@ ${JSON.stringify(characters, null, 2)}
 ### Kịch bản gốc:
 ${scriptContent}`;
 
-  const maxAttempts = 3;
+  const candidateModels = [
+    process.env.GEMINI_DIRECTOR_MODEL || "gemini-3.5-flash-lite",
+    "gemini-2.5-flash-lite",
+    "gemini-3.5-flash",
+  ];
+  const maxAttemptsPerModel = 3;
   let response;
-  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-    try {
-      response = await ai.models.generateContent({
-        model: "gemini-3.5-flash-lite",
-        contents: userPrompt,
-        config: {
-          systemInstruction,
-          responseMimeType: "application/json",
-          responseSchema: STORYBOARD_SCHEMA,
-          temperature: 0.4,
-        },
-      });
-      break;
-    } catch (err) {
-      const isTransient =
-        err?.status === 503 ||
-        err?.status === 429 ||
-        /503|429|UNAVAILABLE|high demand/i.test(String(err?.message || ""));
-      if (isTransient && attempt < maxAttempts) {
-        console.warn(
-          `[Director] Gemini tạm quá tải (lần ${attempt}/${maxAttempts}), thử lại sau 4s...`
-        );
-        await new Promise((r) => setTimeout(r, 4000));
-        continue;
+  let lastErr;
+
+  outer: for (const modelName of candidateModels) {
+    for (let attempt = 1; attempt <= maxAttemptsPerModel; attempt++) {
+      try {
+        if (attempt === 1 && modelName !== candidateModels[0]) {
+          console.log(`[Director] Chuyển sang model dự phòng: ${modelName}...`);
+        }
+        response = await ai.models.generateContent({
+          model: modelName,
+          contents: userPrompt,
+          config: {
+            systemInstruction,
+            responseMimeType: "application/json",
+            responseSchema: STORYBOARD_SCHEMA,
+            temperature: 0.4,
+          },
+        });
+        break outer;
+      } catch (err) {
+        lastErr = err;
+        const msg = String(err?.message || "");
+        const isNotFound = err?.status === 404 || /404|NOT_FOUND/i.test(msg);
+        if (isNotFound) {
+          console.warn(`[Director] Model ${modelName} không khả dụng (404), thử model khác...`);
+          break;
+        }
+        const isTransient =
+          err?.status === 503 ||
+          err?.status === 429 ||
+          /503|429|UNAVAILABLE|high demand/i.test(msg);
+        if (isTransient && attempt < maxAttemptsPerModel) {
+          const delayMs = attempt * 4000;
+          console.warn(
+            `[Director] ${modelName} tạm quá tải (lần ${attempt}/${maxAttemptsPerModel}), thử lại sau ${delayMs / 1000}s...`
+          );
+          await new Promise((r) => setTimeout(r, delayMs));
+          continue;
+        }
+        if (isTransient) {
+          console.warn(`[Director] ${modelName} vẫn quá tải, thử model dự phòng...`);
+          break;
+        }
+        throw err;
       }
-      throw err;
     }
+  }
+
+  if (!response) {
+    throw lastErr || new Error("Không thể gọi Gemini Director API.");
   }
 
   const rawText = response.text;
