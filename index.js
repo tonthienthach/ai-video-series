@@ -16,6 +16,7 @@ import {
   concatScenes,
   SCENE_PADDING_SECONDS,
 } from "./src/editor.js";
+import { runQualityComparison } from "./src/reviewer.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -253,7 +254,30 @@ async function runRender({ episodeName, dirs, styleGuide }) {
     subtitleConfig,
   });
 
+  await runQualityComparison({
+    episodeName,
+    dirs,
+    scenes,
+    styleGuide,
+    bgmDir,
+  });
+
   console.log(`\n=== HOÀN TẤT XUẤT BẢN: ${finalOutputPath} ===\n`);
+}
+
+async function runCompare({ episodeName, dirs, styleGuide }) {
+  console.log(`\n=== SO SÁNH & ĐÁNH GIÁ CHẤT LƯỢNG (${episodeName}) ===`);
+  const storyboardPath = path.join(dirs.root, "storyboard.json");
+  const scenes = await readStoryboardOrThrow(storyboardPath);
+  const bgmDir = path.join(__dirname, "assets", "bgm");
+
+  await runQualityComparison({
+    episodeName,
+    dirs,
+    scenes,
+    styleGuide,
+    bgmDir,
+  });
 }
 
 async function main() {
@@ -265,7 +289,7 @@ async function main() {
       "CLI tự động hóa quy trình sản xuất series video bằng AI miễn phí 100% (Pollinations + FFmpeg Ken Burns + Edge/Vbee TTS)"
     )
     .requiredOption("-s, --script <path>", "Đường dẫn đến file kịch bản (.txt | .md)")
-    .option("--stage <stage>", "Giai đoạn thực thi: prepare | render")
+    .option("--stage <stage>", "Giai đoạn thực thi: prepare | render | compare")
     .option("--style <path>", "Đường dẫn file style JSON riêng (tùy chọn)")
     .option("--characters <path>", "Đường dẫn file characters JSON riêng (tùy chọn)")
     .option(
@@ -376,9 +400,15 @@ async function main() {
       dirs,
       styleGuide,
     });
+  } else if (stage === "compare") {
+    await runCompare({
+      episodeName,
+      dirs,
+      styleGuide,
+    });
   } else {
     throw new Error(
-      'Vui lòng chỉ định "--stage prepare", "--stage render", hoặc "--regen-image / --regen-audio".'
+      'Vui lòng chỉ định "--stage prepare", "--stage render", "--stage compare", hoặc "--regen-image / --regen-audio".'
     );
   }
 }

@@ -55,7 +55,12 @@ Tạo video Ken Burns từ ảnh tĩnh + ghép audio thành `merged/scene_XXX.mp
 node index.js --script scripts/tap_01.txt --stage render
 ```
 
-File xuất bản cuối cùng: `output/tap_01/tap_01_final.mp4`
+File xuất bản cuối cùng: `output/tap_01/tap_01_final.mp4` (kèm bản đối chiếu không chữ `tap_01_clean.mp4` và báo cáo đánh giá `tap_01_comparison_report.md`).
+
+### So sánh & Đánh giá chất lượng riêng (`compare`)
+```bash
+node index.js --script scripts/tap_01.txt --stage compare
+```
 
 ---
 
