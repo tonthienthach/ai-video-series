@@ -28,7 +28,7 @@ async function synthesizeWithEdge({ text, outputPath, voice, rate, pitch }) {
   const selectedRate = rate ?? process.env.EDGE_RATE ?? "+0%";
   const selectedPitch = pitch ?? process.env.EDGE_PITCH ?? "+0Hz";
 
-  const maxAttempts = 5;
+  const maxAttempts = 6;
   let lastError;
 
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
@@ -57,16 +57,17 @@ async function synthesizeWithEdge({ text, outputPath, voice, rate, pitch }) {
         writeStream.on("finish", resolve);
         audioStream.pipe(writeStream);
       });
-      await sleep(500);
+      await sleep(800);
       return;
     } catch (err) {
       lastError = err;
       await fsp.rm(outputPath, { force: true }).catch(() => {});
       if (attempt < maxAttempts) {
+        const delayMs = attempt * 2000;
         console.warn(
-          `[TTS] Edge TTS lỗi lần ${attempt}/${maxAttempts} (${err.message}), thử lại sau 3s...`
+          `[TTS] Edge TTS lỗi lần ${attempt}/${maxAttempts} (${err.message}), thử lại sau ${delayMs / 1000}s...`
         );
-        await sleep(3000);
+        await sleep(delayMs);
       }
     } finally {
       tts.close();
