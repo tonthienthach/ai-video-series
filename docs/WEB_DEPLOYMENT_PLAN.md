@@ -122,20 +122,16 @@ Code lõi hiện tại đã tách module rất sạch (`director.js`, `tts.js`, 
 
 ## 4. Lộ trình triển khai theo 4 Giai đoạn
 
-1. **Giai đoạn 1 — Chuẩn hóa Core thành Library *(Đã hoàn thành phần lõi)*:**
+1. **Giai đoạn 1 — Chuẩn hóa Core thành Library *(Đã hoàn thành)*:**
    - Đã tách thành `src/pipeline.js` (`runEpisodePipeline` hỗ trợ `human_review: true/false`, `onProgress`) và `src/scriptReviewer.js`.
-   - Việc còn lại: thêm hàm `evaluateScriptScore()` trả về JSON điểm số 5 tiêu chí và cho phép truyền `apiKeys` theo từng job (BYOK) thay vì đọc `process.env`.
-2. **Giai đoạn 2 — Dựng API + BullMQ Worker + Docker (2–3 ngày):**
-   - Tạo API server (Fastify/Express) + Redis BullMQ + Dockerfile (kèm font tiếng Việt cho `libass`).
-   - Kết nối Cloudflare R2 để lưu output và trả URL tải về.
-3. **Giai đoạn 3 — Xây dựng Web UI (3–4 ngày):**
-   - Form nhập kịch bản + chọn Series/Style/Characters Preset.
-   - Giao diện duyệt & regen từng shot trước khi render.
-   - Màn hình so sánh 2 bản video (`_final.mp4` vs `_clean.mp4`) + tải file `.srt`.
-4. **Giai đoạn 4 — Public & Bảo mật (1–2 ngày):**
-   - Thêm Authentication (Clerk / Supabase Auth / NextAuth) nếu public rộng rãi.
-   - Bật Rate-limit, giới hạn kích thước kịch bản/tập, hỗ trợ BYOK (mỗi user tự nhập Gemini + Cloudflare key).
-   - Cron dọn file tạm và output cũ sau N ngày.
+2. **Giai đoạn 2 — Backend NestJS Clean Architecture (`apps/api`) *(Đã hoàn thành bản lõi)*:**
+   - Đã dựng `apps/api` với 4 tầng `domain / application / infrastructure / presentation`, `GeminiEvaluatorAdapter` (chấm điểm 100đ), `CoreEngineAdapter` (hỗ trợ BYOK), `JsonStoreRepository` và `apps/api/Dockerfile` (cài sẵn FFmpeg + font tiếng Việt).
+   - Mở rộng thêm khi scale lớn: thay `JsonStoreRepository` bằng PostgreSQL/Prisma, thay `JobQueueService` in-memory bằng Redis + BullMQ và lưu file media lên Cloudflare R2.
+3. **Giai đoạn 3 — Frontend Next.js (`apps/web`) *(Đã hoàn thành bản lõi)*:**
+   - Đã dựng `apps/web` (Next.js 15 App Router + Tailwind v3) với đầy đủ: chọn Preset, Thư viện Kịch bản, Chấm điểm 100đ, Chuyển thể Truyện kể, công tắc `human_review`, Duyệt Storyboard (regen từng shot) và So sánh 2 bản video.
+4. **Giai đoạn 4 — Deploy Production & Bảo mật:**
+   - Deploy `apps/web` lên **Vercel** và `apps/api` (Docker) lên **Railway / Render / Fly.io / VPS**.
+   - Bật Auth (Clerk / Supabase Auth), Rate-limit và Cron dọn file tạm.
 
 ---
 
@@ -169,4 +165,41 @@ Chuẩn hóa interface để cắm thêm dịch vụ mới không cần sửa lu
 ### 5.5. Feature Flags cho tính năng mới
 - Bọc các chức năng mở rộng (ví dụ `ENABLE_SCRIPT_LIBRARY`, `ENABLE_AUTO_BGM_LIBRARY`, `ENABLE_WEBHOOK_EXPORT`) bằng biến môi trường / bảng cấu hình `feature_flags`.
 - Khi deploy tính năng mới lên production, có thể bật thử cho 1 tài khoản admin kiểm tra trước rồi mới bật cho toàn bộ người dùng, hoặc tắt ngay lập tức nếu có sự cố mà không cần rollback cả hệ thống.
+
+---
+
+## 6. Hướng Dẫn Deploy Lên Vercel (Frontend) & Docker Cloud (Backend)
+
+Mô hình triển khai chuẩn cho repo hiện tại:
+- **Vercel:** Chạy `apps/web` (Next.js App Router).
+- **Railway / Render / Fly.io / VPS:** Chạy `apps/api` (NestJS + FFmpeg Docker container từ `apps/api/Dockerfile`).
+
+### Bước 1: Deploy Backend NestJS (`apps/api`) trước
+1. Tạo service mới từ GitHub repo `tonthienthach/ai-video-series` trên **Railway** / **Render** / **Fly.io** (hoặc VPS Docker):
+   - **Dockerfile Path:** `apps/api/Dockerfile`
+   - **Docker Build Context:** `.` (thư mục gốc repo — để Dockerfile copy được cả `src/` của Core Engine lẫn `apps/api/`).
+   - **Port:** `3001`
+2. Khai báo **Environment Variables** cho Backend:
+   - `PORT=3001`
+   - *(Tùy chọn nếu không muốn bắt buộc user nhập BYOK)* `GEMINI_API_KEY`, `CF_ACCOUNT_ID`, `CF_API_TOKEN`, `TTS_PROVIDER=edge`.
+3. Gắn **Persistent Volume** vào `/app/apps/api/data` và `/app/apps/api/workspace` (nếu chưa chuyển sang PostgreSQL + Cloudflare R2) để không mất dữ liệu khi redeploy.
+4. Sau khi deploy xong, lấy domain HTTPS của Backend (ví dụ: `https://ai-video-api.up.railway.app`) và kiểm tra `GET /api/v1/health` trả về `{"ok":true}`.
+
+### Bước 2: Deploy Frontend Next.js (`apps/web`) lên Vercel
+1. Truy cập [vercel.com/new](https://vercel.com/new) và import repo `tonthienthach/ai-video-series`.
+2. Trong phần **Configure Project**:
+   - **Framework Preset:** `Next.js`
+   - **Root Directory:** bấm Edit và chọn **`apps/web`** (rất quan trọng — Vercel sẽ chỉ build thư mục Next.js, không đụng `apps/api` hay CLI gốc).
+   - **Build Command:** `npm run build` (mặc định)
+   - **Output Directory:** `.next` (mặc định)
+3. Trong phần **Environment Variables** trên Vercel, thêm:
+   - `NEXT_PUBLIC_API_URL` = `https://ai-video-api.up.railway.app` *(không có dấu `/` ở cuối)*.
+   - `apps/web/next.config.ts` đã cấu hình sẵn `rewrites()` để tự động chuyển `/api/*` và `/media/*` sang `NEXT_PUBLIC_API_URL`, tránh lỗi CORS.
+4. Bấm **Deploy**.
+
+### Bước 3: Lưu ý kỹ thuật khi chạy Production qua Vercel
+- **Timeout của Vercel Proxy với SSE (`/api/v1/jobs/:id/events`):** Vercel Edge/Serverless proxy có thể đóng kết nối SSE nếu giữ mở quá 60–300 giây trong lúc FFmpeg đang render video dài. Nếu gặp tình trạng mất thanh tiến độ realtime, có thể cho `EventSource` kết nối thẳng tới `${process.env.NEXT_PUBLIC_API_URL}/api/v1/jobs/${id}/events` (NestJS đã bật `app.enableCors()` sẵn) hoặc fallback polling `GET /api/v1/jobs/:id` mỗi 3 giây.
+- **Upload file BGM lớn:** Nếu upload file `.mp3` > 4.5MB qua Vercel rewrite, Vercel Hobby plan có giới hạn body size `4.5MB`. Để upload file lớn hơn, gửi request `POST /api/v1/episodes/run` thẳng tới domain Backend NestJS (`NEXT_PUBLIC_API_URL`).
+- **Tối ưu bảo mật khi Public:** Khi mở cho nhiều người dùng, nên khuyến khích người dùng nhập key riêng qua nút **API Keys (BYOK)** trên thanh Header của Web UI để tránh cạn 10,000 Neurons/ngày của Cloudflare Workers AI.
+
 
