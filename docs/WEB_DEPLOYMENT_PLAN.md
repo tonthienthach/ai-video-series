@@ -54,7 +54,11 @@ Người dùng có thể chọn **Preset có sẵn** (như *Ashes of the Univers
 - **Nhạc nền (`bgm_file`):** Upload file `.mp3` hoặc chọn từ thư viện BGM có sẵn của Web.
 - **Âm lượng nhạc nền (`bgm_volume`):** Thanh trượt `0.0` – `1.0` (khuyến nghị `0.10` – `0.20` để không át giọng đọc).
 
-### Nhóm 5: Phụ đề & Tùy chọn Xuất bản (`Subtitle & Export`)
+### Nhóm 5: Phụ đề, Tự động hóa & Xuất bản (`Subtitle, Mode & Export`)
+- **Chế độ duyệt thủ công (`human_review`):**
+  - `false` *(Mặc định trên Web)*: Chạy một mạch **Input → Output** không dừng hỏi lại.
+  - `true`: Tạm dừng sau `prepare` để người dùng vào Storyboard Review Studio duyệt/tạo lại từng shot trước khi `render`.
+- **Tự động chuyển thể Truyện kể (`auto_adapt_storytelling`):** `true` / `false` (tự động chuyển kịch bản phim diễn thật sang văn phong Truyện kể 10–18s/shot).
 - **Bật/tắt phụ đề cứng (`subtitle.enabled`):** `true` / `false`.
 - **Giao diện chữ:** `font_name`, `font_size`, `max_chars_per_line`, `primary_color`, `outline_color`, `margin_v`.
 - **Xuất kèm bản đối chiếu (`auto_compare`):** Tự động xuất thêm `<tap>_clean.mp4` (không burn chữ) + `<tap>_comparison_report.md` để so sánh 2 dạng trước khi chốt đăng.
@@ -71,8 +75,17 @@ Người dùng có thể chọn **Preset có sẵn** (như *Ashes of the Univers
 - **Công nghệ đề xuất:** Next.js (App Router) + Tailwind CSS.
 - **Các màn hình chính:**
   1. **Project / Series Manager:** Tạo Series mới, lưu bộ `Style Guide` + `Character Bible` dùng chung cho nhiều tập.
-  2. **New Episode Form:** Nhập/upload kịch bản, chọn BGM, chỉnh phụ đề -> bấm **"Phân cảnh & Tạo nguyên liệu (Prepare)"**.
-  3. **Storyboard Review Studio (Rất quan trọng):**
+  2. **New Episode Form & Chấm Điểm Kịch Bản (Script Evaluator):**
+     - Nhập/upload kịch bản, chọn BGM, chỉnh phụ đề, bật/tắt `human_review`.
+     - **Tính năng Chấm Điểm Kịch Bản (trước khi chạy tốn quota ảnh):**
+       - Chấm theo **Rubric 100 điểm** (5 tiêu chí × 20đ):
+         1. *Nhịp độ Shot (Pacing):* Phát hiện thoại 2–5 chữ rời rạc gây cắt cảnh giật (< 4s/shot).
+         2. *Văn phong Truyện kể (Narrative Flow):* Tỷ lệ `Narrator` vs Thoại (~70/30).
+         3. *Khả thi Ảnh tĩnh (Visual Stillness):* Mức độ rõ nét của từng khung hình Ken Burns.
+         4. *Khớp Nhân vật (Character Consistency):* Kiểm tra tên nhân vật đã có `visual_lock` và giọng riêng chưa.
+         5. *Tối ưu TTS tiếng Việt:* Dấu ngắt nghỉ, loại bỏ ghi chú sân khấu thừa.
+       - Hiển thị bảng điểm, danh sách cảnh báo từng đoạn và nút 1-click **"Tự động chuyển thể sang Truyện kể"** (hoặc bấm **"Chạy thẳng ra Video"** khi `human_review = false`).
+  3. **Storyboard Review Studio (Khi bật `human_review = true`):**
      - Hiển thị bảng danh sách các shot từ `storyboard.json`.
      - Cho phép nghe thử `.mp3`, xem trước `.png` của từng shot, sửa `narration` hoặc `image_prompt`, bấm **"Tạo lại ảnh"** / **"Tạo lại giọng"** cho riêng shot bị lỗi (`--regen-image`, `--regen-audio`).
   4. **Render & Comparison View:**
@@ -83,11 +96,14 @@ Người dùng có thể chọn **Preset có sẵn** (như *Ashes of the Univers
 Code lõi hiện tại đã tách module rất sạch (`director.js`, `tts.js`, `generator.js`, `editor.js`, `reviewer.js`). Để chạy trên Web Backend, chỉ cần nâng cấp nhẹ:
 1. **Thêm `onProgress(event)` callback** vào các hàm trong `src/` (thay vì chỉ `console.log`) để đẩy tiến độ về Frontend qua SSE/WebSocket (ví dụ: `{ stage: "prepare", current: 15, total: 83, message: "Đã tạo scene_015.png" }`).
 2. **Thay `process.env` cứng bằng tham số `credentials` truyền vào từng job:** Cho phép mỗi user dùng API key riêng (BYOK) mà không xung đột giữa các request chạy song song.
-3. **API Endpoints tối thiểu:**
-   - `POST /api/episodes/:id/prepare` — Đẩy job Stage 1 vào BullMQ.
-   - `POST /api/episodes/:id/regen` — Tạo lại 1 shot (`image` hoặc `audio`).
-   - `POST /api/episodes/:id/render` — Đẩy job Stage 2 (FFmpeg Ken Burns + Hardsub + Compare).
-   - `GET /api/episodes/:id/status` (hoặc SSE `/events`) — Theo dõi tiến độ & lấy link video.
+3. **API Endpoints tối thiểu (`/api/v1`):**
+   - `POST /api/v1/scripts/evaluate` — Chấm điểm kịch bản theo Rubric 100đ + trả về cảnh báo chi tiết (chạy nhanh bằng Gemini, không tốn quota tạo ảnh).
+   - `POST /api/v1/scripts/adapt` — Tự động chuyển thể kịch bản sang dạng Truyện kể (`src/scriptReviewer.js`).
+   - `POST /api/v1/episodes/:id/run` — Chạy một mạch `auto` khi `human_review = false` (Input → Output).
+   - `POST /api/v1/episodes/:id/prepare` — Đẩy job Stage 1 vào BullMQ (khi `human_review = true`).
+   - `POST /api/v1/episodes/:id/regen` — Tạo lại 1 shot (`image` hoặc `audio`).
+   - `POST /api/v1/episodes/:id/render` — Đẩy job Stage 2 (FFmpeg Ken Burns + Hardsub + Compare).
+   - `GET /api/v1/episodes/:id/status` (hoặc SSE `/events`) — Theo dõi tiến độ & lấy link video.
 
 ### Phần C: Video Worker & Hạ tầng Docker
 - **Containerization (`Dockerfile`):**
@@ -106,9 +122,9 @@ Code lõi hiện tại đã tách module rất sạch (`director.js`, `tts.js`, 
 
 ## 4. Lộ trình triển khai theo 4 Giai đoạn
 
-1. **Giai đoạn 1 — Chuẩn hóa Core thành Library (1–2 ngày):**
-   - Tách logic CLI trong `index.js` thành `src/pipeline.js` (`prepareEpisode()`, `regenScene()`, `renderEpisode()`).
-   - Truyền `apiKeys` và `onProgress` qua tham số thay vì đọc trực tiếp `process.env` và `console.log`.
+1. **Giai đoạn 1 — Chuẩn hóa Core thành Library *(Đã hoàn thành phần lõi)*:**
+   - Đã tách thành `src/pipeline.js` (`runEpisodePipeline` hỗ trợ `human_review: true/false`, `onProgress`) và `src/scriptReviewer.js`.
+   - Việc còn lại: thêm hàm `evaluateScriptScore()` trả về JSON điểm số 5 tiêu chí và cho phép truyền `apiKeys` theo từng job (BYOK) thay vì đọc `process.env`.
 2. **Giai đoạn 2 — Dựng API + BullMQ Worker + Docker (2–3 ngày):**
    - Tạo API server (Fastify/Express) + Redis BullMQ + Dockerfile (kèm font tiếng Việt cho `libass`).
    - Kết nối Cloudflare R2 để lưu output và trả URL tải về.
