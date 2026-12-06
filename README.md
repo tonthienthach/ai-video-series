@@ -25,6 +25,18 @@ Các phần tạo giọng đọc (`edge`) và dựng chuyển động video (`FF
 
 ## 2. Các lệnh sử dụng
 
+### Chế độ Tự động một mạch (`auto` — Input → Output không hỏi lại)
+Phù hợp khi chạy tự động hoặc tích hợp Web (`human_review: false` trong style config):
+```bash
+node index.js --script scripts/tap_01.txt
+```
+*(Tự động chuyển thể Truyện kể → tạo giọng đọc & ảnh → dựng Ken Burns → burn hardsub → xuất thêm bản Clean Cinema + báo cáo so sánh.)*
+
+Nếu muốn bật tạm dừng duyệt ảnh/audio trước khi render:
+```bash
+node index.js --script scripts/tap_01.txt --human-review
+```
+
 ### Giai đoạn 1 — Chuẩn bị & Duyệt ảnh (`prepare`)
 Phân cảnh kịch bản, tạo song song giọng đọc `.mp3` và ảnh tĩnh `.png` (có cơ chế **resume**: file nào đã tồn tại sẽ tự động bỏ qua):
 
