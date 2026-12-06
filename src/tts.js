@@ -12,15 +12,43 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+let sharedEdgeClient = null;
+let sharedEdgeVoice = null;
+
+async function getSharedEdgeClient(voice) {
+  if (!sharedEdgeClient) {
+    sharedEdgeClient = new MsEdgeTTS();
+    sharedEdgeVoice = null;
+  }
+  if (sharedEdgeVoice !== voice) {
+    await sharedEdgeClient.setMetadata(
+      voice,
+      OUTPUT_FORMAT.AUDIO_24KHZ_96KBITRATE_MONO_MP3
+    );
+    sharedEdgeVoice = voice;
+  }
+  return sharedEdgeClient;
+}
+
+function resetSharedEdgeClient() {
+  if (sharedEdgeClient) {
+    try {
+      sharedEdgeClient.close();
+    } catch {
+      // ignore
+    }
+    sharedEdgeClient = null;
+    sharedEdgeVoice = null;
+  }
+}
+
+export function closeTtsClients() {
+  resetSharedEdgeClient();
+}
+
 /**
  * Tạo giọng đọc tiếng Việt bằng Microsoft Edge TTS (miễn phí).
- *
- * @param {object} params
- * @param {string} params.text - Nội dung cần đọc
- * @param {string} params.outputPath - Đường dẫn file .mp3 đầu ra
- * @param {string} [params.voice] - Mã giọng Edge TTS (vd: vi-VN-HoaiMyNeural, vi-VN-NamMinhNeural)
- * @param {string|number} [params.rate] - Tốc độ đọc (vd: "+0%", "+10%", "-10%")
- * @param {string} [params.pitch] - Cao độ giọng (vd: "+0Hz", "+5Hz", "-5Hz")
+ * Tái sử dụng 1 kết nối WebSocket dùng chung để tránh bị Microsoft throttle khi tạo nhiều cảnh.
  */
 async function synthesizeWithEdge({ text, outputPath, voice, rate, pitch }) {
   const selectedVoice =
@@ -32,16 +60,14 @@ async function synthesizeWithEdge({ text, outputPath, voice, rate, pitch }) {
   let lastError;
 
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-    const tts = new MsEdgeTTS();
     try {
-      await tts.setMetadata(
-        selectedVoice,
-        OUTPUT_FORMAT.AUDIO_24KHZ_96KBITRATE_MONO_MP3
-      );
+      const tts = await getSharedEdgeClient(selectedVoice);
 
+      // Ở 2 lần thử cuối, fallback về rate/pitch mặc định phòng trường hợp Edge TTS từ chối prosody cực đoan
+      const useFallbackProsody = attempt >= maxAttempts - 1;
       const { audioStream } = tts.toStream(text, {
-        rate: selectedRate,
-        pitch: selectedPitch,
+        rate: useFallbackProsody ? "+0%" : selectedRate,
+        pitch: useFallbackProsody ? "+0Hz" : selectedPitch,
       });
 
       await fsp.mkdir(path.dirname(outputPath), { recursive: true });
@@ -57,20 +83,20 @@ async function synthesizeWithEdge({ text, outputPath, voice, rate, pitch }) {
         writeStream.on("finish", resolve);
         audioStream.pipe(writeStream);
       });
-      await sleep(800);
+      // Giãn cách 2.5s giữa các request Edge TTS để tránh bị Microsoft ngắt kết nối do rate-limit
+      await sleep(2500);
       return;
     } catch (err) {
       lastError = err;
+      resetSharedEdgeClient();
       await fsp.rm(outputPath, { force: true }).catch(() => {});
       if (attempt < maxAttempts) {
-        const delayMs = attempt * 2000;
+        const delayMs = attempt * 3000;
         console.warn(
           `[TTS] Edge TTS lỗi lần ${attempt}/${maxAttempts} (${err.message}), thử lại sau ${delayMs / 1000}s...`
         );
         await sleep(delayMs);
       }
-    } finally {
-      tts.close();
     }
   }
 

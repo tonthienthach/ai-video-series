@@ -4,7 +4,7 @@ import pLimit from "p-limit";
 
 import { adaptScriptForStorytelling } from "./scriptReviewer.js";
 import { generateStoryboard } from "./director.js";
-import { generateSceneAudio } from "./tts.js";
+import { generateSceneAudio, closeTtsClients } from "./tts.js";
 import { generateImage } from "./generator.js";
 import {
   createMotionClip,
@@ -124,7 +124,11 @@ export async function runPrepareStage({
     );
   }
 
-  await Promise.all(tasks);
+  try {
+    await Promise.all(tasks);
+  } finally {
+    closeTtsClients();
+  }
 
   return {
     storyboardPath,
@@ -171,13 +175,17 @@ export async function runRegenStage({
       dirs.audio,
       `scene_${padSceneId(scene.scene_id)}.mp3`
     );
-    await generateSceneAudio({
-      scene,
-      outputPath: audioPath,
-      characters,
-      styleGuide,
-      force: true,
-    });
+    try {
+      await generateSceneAudio({
+        scene,
+        outputPath: audioPath,
+        characters,
+        styleGuide,
+        force: true,
+      });
+    } finally {
+      closeTtsClients();
+    }
   }
 }
 
