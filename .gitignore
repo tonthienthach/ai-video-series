@@ -1,7 +1,9 @@
 node_modules/
-web/node_modules/
-web/data/
-web/workspace/
+apps/*/node_modules/
+apps/api/dist/
+apps/api/data/
+apps/api/workspace/
+apps/web/.next/
 .env
 output/
 *.log
