@@ -18,9 +18,9 @@ COPY apps/api/package*.json ./apps/api/
 RUN cd apps/api && npm ci
 
 COPY . .
-RUN cd apps/api && npm run build
+RUN cd apps/api && npx prisma generate && npm run build
 
 ENV PORT=3001
 EXPOSE 3001
 
-CMD ["node", "apps/api/dist/main.js"]
+CMD ["sh", "-c", "cd /app/apps/api && ([ -n \"$DATABASE_URL\" ] && npx prisma db push || true) && node dist/main.js"]

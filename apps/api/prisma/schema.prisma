@@ -1,0 +1,49 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Script {
+  id              String          @id @default(uuid())
+  seriesName      String
+  title           String
+  latestVersionId String          @default("")
+  versions        ScriptVersion[]
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+}
+
+model ScriptVersion {
+  versionId     String   @id @default(uuid())
+  scriptId      String
+  script        Script   @relation(fields: [scriptId], references: [id], onDelete: Cascade)
+  versionNumber Int
+  content       String
+  score         Json?
+  createdAt     DateTime @default(now())
+}
+
+model EpisodeJob {
+  id                    String   @id @default(uuid())
+  seriesName            String
+  episodeName           String
+  scriptId              String
+  scriptVersionId       String
+  styleGuide            Json
+  characters            Json
+  bgmPath               String?
+  humanReview           Boolean  @default(false)
+  autoAdaptStorytelling Boolean  @default(true)
+  status                String   @default("queued")
+  stage                 String   @default("queued")
+  progress              Int      @default(0)
+  logs                  Json     @default("[]")
+  outputs               Json?
+  error                 String?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+}
