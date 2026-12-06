@@ -174,10 +174,14 @@ async function runRegen({
   }
 }
 
-async function runRender({ episodeName, dirs, styleGuide }) {
+async function runRender({ episodeName, dirs, styleGuide, maxScenes }) {
   console.log(`\n=== GIAI ĐOẠN 2: RENDER (${episodeName}) ===`);
   const storyboardPath = path.join(dirs.root, "storyboard.json");
-  const scenes = await readStoryboardOrThrow(storyboardPath);
+  let scenes = await readStoryboardOrThrow(storyboardPath);
+  if (maxScenes && Number(maxScenes) > 0) {
+    scenes = scenes.slice(0, Number(maxScenes));
+    console.log(`[Render] Giới hạn render ${scenes.length} cảnh đầu tiên (--max-scenes ${maxScenes}).`);
+  }
 
   for (const scene of scenes) {
     const idStr = padSceneId(scene.scene_id);
@@ -299,6 +303,10 @@ async function main() {
     .option(
       "--regen-audio <sceneId>",
       "Tạo lại giọng đọc cho scene_id chỉ định"
+    )
+    .option(
+      "--max-scenes <count>",
+      "Giới hạn số cảnh đầu tiên khi render (dùng để xuất bản xem trước)"
     );
 
   program.parse(process.argv);
@@ -399,6 +407,7 @@ async function main() {
       episodeName,
       dirs,
       styleGuide,
+      maxScenes: opts.maxScenes,
     });
   } else if (stage === "compare") {
     await runCompare({
