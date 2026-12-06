@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="vi" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Video Series Studio</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col">
+  <!-- Header -->
+  <header class="border-b border-slate-800 bg-slate-900/80 backdrop-blur px-6 py-3 flex items-center justify-between">
+    <div class="flex items-center gap-3">
+      <div class="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center font-bold">AI</div>
+      <div>
+        <h1 class="font-semibold text-base leading-tight">AI Video Series Studio</h1>
+        <p class="text-xs text-slate-400">Script-to-Video Pipeline • Truyện kể • Ken Burns • Hardsub</p>
+      </div>
+    </div>
+    <button id="btnOpenKeys" class="px-3 py-1.5 rounded-lg border border-slate-700 hover:bg-slate-800 text-xs font-medium">
+      API Keys (BYOK)
+    </button>
+  </header>
+
+  <div class="flex-1 grid grid-cols-1 lg:grid-cols-12">
+    <!-- Sidebar -->
+    <aside class="lg:col-span-3 border-r border-slate-800 bg-slate-900/40 p-4 space-y-6 overflow-y-auto">
+      <div>
+        <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Style Presets</h2>
+        <select id="presetSelect" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm"></select>
+        <p id="presetDesc" class="text-xs text-slate-400 mt-2"></p>
+      </div>
+
+      <div>
+        <div class="flex items-center justify-between mb-2">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Thư viện Kịch bản</h2>
+          <button id="btnRefreshScripts" class="text-xs text-indigo-400 hover:underline">Tải lại</button>
+        </div>
+        <div id="scriptLibraryList" class="space-y-2 max-h-56 overflow-y-auto text-xs"></div>
+      </div>
+
+      <div>
+        <div class="flex items-center justify-between mb-2">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Lịch sử Jobs</h2>
+          <button id="btnRefreshJobs" class="text-xs text-indigo-400 hover:underline">Tải lại</button>
+        </div>
+        <div id="jobsList" class="space-y-2 max-h-64 overflow-y-auto text-xs"></div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <main class="lg:col-span-9 p-6 space-y-6 overflow-y-auto">
+      <!-- Tabs -->
+      <div class="flex gap-2 border-b border-slate-800 pb-3">
+        <button data-tab="editor" class="tab-btn px-4 py-1.5 rounded-lg bg-indigo-600 text-white text-sm font-medium">1. Kịch bản & Chấm điểm</button>
+        <button data-tab="review" class="tab-btn px-4 py-1.5 rounded-lg bg-slate-800 text-slate-300 text-sm font-medium">2. Duyệt Storyboard</button>
+        <button data-tab="compare" class="tab-btn px-4 py-1.5 rounded-lg bg-slate-800 text-slate-300 text-sm font-medium">3. Video & So sánh 2 bản</button>
+      </div>
+
+      <!-- Tab 1: Script & Config -->
+      <section id="tab-editor" class="tab-panel space-y-5">
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Tên Series</label>
+            <input id="seriesName" type="text" value="vu-tru-tro-tan" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Tên Tập</label>
+            <input id="episodeName" type="text" value="tap_01" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Tỷ lệ khung hình</label>
+            <select id="aspectRatio" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm">
+              <option value="16:9">16:9 (YouTube / Ngang)</option>
+              <option value="9:16">9:16 (TikTok / Shorts)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Giọng đọc (TTS)</label>
+            <select id="ttsProvider" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm">
+              <option value="edge">Edge TTS (Miễn phí)</option>
+              <option value="vbee">Vbee TTS (Phòng thu)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 bg-slate-900/60 border border-slate-800 rounded-xl p-4">
+          <label class="flex items-center gap-2 text-sm cursor-pointer">
+            <input id="humanReviewToggle" type="checkbox" class="rounded bg-slate-800 border-slate-600" />
+            <span>Bật <b>human_review</b> (dừng duyệt ảnh trước render)</span>
+          </label>
+          <label class="flex items-center gap-2 text-sm cursor-pointer">
+            <input id="autoAdaptToggle" type="checkbox" checked class="rounded bg-slate-800 border-slate-600" />
+            <span>Tự chuyển thể sang <b>Truyện Kể</b></span>
+          </label>
+          <label class="flex items-center gap-2 text-sm cursor-pointer">
+            <input id="subtitleEnabled" type="checkbox" checked class="rounded bg-slate-800 border-slate-600" />
+            <span>Burn phụ đề tiếng Việt (Hardsub)</span>
+          </label>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Nhạc nền BGM (.mp3 tùy chọn)</label>
+            <input id="bgmFile" type="file" accept=".mp3,.wav,.m4a" class="w-full text-xs text-slate-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-slate-800 file:text-slate-200" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Upload nhanh file kịch bản (.txt / .md)</label>
+            <input id="scriptFileInput" type="file" accept=".txt,.md" class="w-full text-xs text-slate-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-slate-800 file:text-slate-200" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Nội dung Kịch bản</label>
+          <textarea id="scriptContent" rows="11" placeholder="Dán kịch bản vào đây hoặc tải file .txt/.md..." class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-sm font-mono"></textarea>
+        </div>
+
+        <div class="flex flex-wrap gap-3">
+          <button id="btnEvaluate" class="px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-500 text-sm font-medium">Chấm Điểm Kịch Bản (100đ)</button>
+          <button id="btnAdapt" class="px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-sm font-medium">Chuyển Thể Truyện Kể</button>
+          <button id="btnSaveScript" class="px-4 py-2 rounded-lg border border-slate-700 hover:bg-slate-800 text-sm font-medium">Lưu Kịch Bản</button>
+          <button id="btnRunPipeline" class="ml-auto px-5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-sm font-semibold">Xuất Video</button>
+        </div>
+
+        <!-- Score Card -->
+        <div id="scoreCard" class="hidden bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3"></div>
+
+        <!-- Live Progress & Logs -->
+        <div id="progressBox" class="hidden bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-2">
+          <div class="flex justify-between text-xs">
+            <span id="progressStatus" class="font-medium text-indigo-400">Đang xử lý...</span>
+            <span id="progressPercent">0%</span>
+          </div>
+          <div class="w-full bg-slate-800 rounded-full h-2 overflow-hidden">
+            <div id="progressBar" class="bg-indigo-500 h-2 transition-all" style="width: 0%"></div>
+          </div>
+          <pre id="progressLogs" class="text-xs text-slate-400 bg-slate-950 p-3 rounded-lg max-h-48 overflow-y-auto whitespace-pre-wrap"></pre>
+        </div>
+      </section>
+
+      <!-- Tab 2: Storyboard Review -->
+      <section id="tab-review" class="tab-panel hidden space-y-4">
+        <div class="flex items-center justify-between">
+          <p class="text-sm text-slate-400">Xem trước ảnh & giọng đọc từng shot. Nếu chưa ưng ý, bấm Tạo lại rồi bấm Render Final.</p>
+          <button id="btnRenderFinal" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-sm font-semibold">Render Final Video</button>
+        </div>
+        <div id="storyboardGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+      </section>
+
+      <!-- Tab 3: Comparison -->
+      <section id="tab-compare" class="tab-panel hidden space-y-5">
+        <div id="compareContent" class="text-sm text-slate-400">Chưa có video nào được render trong phiên này.</div>
+      </section>
+    </main>
+  </div>
+
+  <!-- BYOK Modal -->
+  <div id="keysModal" class="hidden fixed inset-0 bg-black/70 flex items-center justify-center p-4 z-50">
+    <div class="bg-slate-900 border border-slate-700 rounded-xl max-w-md w-full p-5 space-y-4">
+      <h3 class="font-semibold">Cấu hình API Keys (BYOK - lưu trên trình duyệt)</h3>
+      <p class="text-xs text-slate-400">Để trống nếu dùng key mặc định trong file .env của server.</p>
+      <div class="space-y-3 text-sm">
+        <input id="keyGemini" type="password" placeholder="GEMINI_API_KEY" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2" />
+        <input id="keyCfAccount" type="text" placeholder="CF_ACCOUNT_ID" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2" />
+        <input id="keyCfToken" type="password" placeholder="CF_API_TOKEN" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2" />
+      </div>
+      <div class="flex justify-end gap-2">
+        <button id="btnCloseKeys" class="px-3 py-1.5 rounded-lg border border-slate-700 text-xs">Đóng</button>
+        <button id="btnSaveKeys" class="px-3 py-1.5 rounded-lg bg-indigo-600 text-xs font-medium">Lưu Keys</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
