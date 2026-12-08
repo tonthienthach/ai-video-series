@@ -11,6 +11,21 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+/** Model sinh ảnh đang dùng. */
+export function resolveImageModel() {
+  return env("CF_IMAGE_MODEL") || DEFAULT_CF_MODEL;
+}
+
+/** Prompt cuối cùng gửi lên model (đã gắn hậu tố style). Dùng chung với khoá manifest. */
+export function buildFinalPrompt(prompt, styleSuffix = "") {
+  const trimmedPrompt = String(prompt || "").trim();
+  const suffix = String(styleSuffix || "").trim();
+  return suffix &&
+    !trimmedPrompt.toLowerCase().includes(suffix.slice(0, 24).toLowerCase())
+    ? `${trimmedPrompt}, ${suffix}`
+    : trimmedPrompt;
+}
+
 function resolveDimensions(aspectRatio = "9:16") {
   if (aspectRatio === "16:9") {
     return { width: 1280, height: 720 };
@@ -70,16 +85,11 @@ export async function generateImage(prompt, outputPath, options = {}) {
     throw new Error(`Scene ${sceneId}: image_prompt bị rỗng.`);
   }
 
-  const model = env("CF_IMAGE_MODEL") || DEFAULT_CF_MODEL;
+  const model = resolveImageModel();
   const { width, height } = resolveDimensions(aspectRatio);
   const url = `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/${model}`;
 
-  const trimmedPrompt = prompt.trim();
-  const suffix = String(styleSuffix || "").trim();
-  const finalPrompt =
-    suffix && !trimmedPrompt.toLowerCase().includes(suffix.slice(0, 24).toLowerCase())
-      ? `${trimmedPrompt}, ${suffix}`
-      : trimmedPrompt;
+  const finalPrompt = buildFinalPrompt(prompt, styleSuffix);
 
   let lastError;
   for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {

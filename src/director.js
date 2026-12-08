@@ -3,6 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { GoogleGenAI, Type } from "@google/genai";
 import { env } from "./credentials.js";
+import { hashOf } from "./manifest.js";
 
 // Thư mục gốc repo: không phụ thuộc process.cwd() (API chạy từ apps/api).
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -144,6 +145,53 @@ function splitScreenplayIntoScenes(scriptContent) {
     if (chunk) chunks.push(chunk);
   }
   return chunks;
+}
+
+/** Tăng số này khi đổi prompt/logic của Director để storyboard cũ được tạo lại. */
+const DIRECTOR_VERSION = 1;
+
+async function readOptionalDoc(relPath) {
+  if (!relPath) return "";
+  try {
+    return await fs.readFile(path.resolve(REPO_ROOT, relPath), "utf-8");
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * Khoá nội dung của storyboard: hash mọi đầu vào ảnh hưởng tới kết quả Director.
+ * Sửa kịch bản, đổi style hay thay nhân vật -> khoá đổi -> storyboard được tạo lại.
+ */
+export async function computeStoryboardInputsHash({
+  scriptPath,
+  styleGuide = {},
+  characters = {},
+}) {
+  const script = await fs.readFile(scriptPath, "utf-8");
+  const [styleDoc, bible] = await Promise.all([
+    readOptionalDoc(styleGuide.style_doc),
+    readOptionalDoc(styleGuide.character_bible),
+  ]);
+  const lockedCharacters = Object.fromEntries(
+    Object.entries(characters || {}).map(([name, c]) => [
+      name,
+      { description: c?.description, visual_lock: c?.visual_lock },
+    ])
+  );
+  return hashOf({
+    v: DIRECTOR_VERSION,
+    script: script.normalize("NFC"),
+    style: {
+      visual_style: styleGuide.visual_style,
+      prompt_suffix: styleGuide.prompt_suffix,
+      negative_constraints: styleGuide.negative_constraints,
+      strict_character_lock: Boolean(styleGuide.strict_character_lock),
+    },
+    styleDoc,
+    bible,
+    characters: lockedCharacters,
+  });
 }
 
 /**

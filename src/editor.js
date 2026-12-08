@@ -10,6 +10,8 @@ ffmpeg.setFfprobePath(ffprobeStatic.path);
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const FPS = 30;
+/** Tăng số này khi đổi filter/encode của clip để các clip cũ được dựng lại. */
+export const EDITOR_VERSION = 2;
 export const SCENE_PADDING_SECONDS = 0.3;
 
 /**

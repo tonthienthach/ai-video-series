@@ -287,6 +287,22 @@ function resolveVoiceForScene(provider, characterRef, characters = {}) {
 }
 
 /**
+ * Mô tả giọng sẽ dùng cho một cảnh (provider, voice, rate, pitch).
+ * Dùng cả khi tạo audio lẫn khi tính khoá manifest, để hai nơi luôn nhất quán.
+ */
+export function describeSceneVoice({ scene, characters = {}, styleGuide = {} }) {
+  const provider = (env("TTS_PROVIDER") || styleGuide.tts_provider || "edge")
+    .toLowerCase()
+    .trim();
+  const { voice, rate, pitch } = resolveVoiceForScene(
+    provider,
+    scene.character_ref,
+    characters
+  );
+  return { provider, voice, rate, pitch };
+}
+
+/**
  * Tạo file giọng đọc .mp3 cho một cảnh.
  *
  * @param {object} params
@@ -318,23 +334,15 @@ export async function generateSceneAudio({
     }
   }
 
-  const provider = (
-    env("TTS_PROVIDER") ||
-    styleGuide.tts_provider ||
-    "edge"
-  )
-    .toLowerCase()
-    .trim();
+  const { provider, voice, rate, pitch } = describeSceneVoice({
+    scene,
+    characters,
+    styleGuide,
+  });
 
   if (!scene.narration || !scene.narration.trim()) {
     throw new Error(`Scene ${scene.scene_id} không có nội dung narration.`);
   }
-
-  const { voice, rate, pitch } = resolveVoiceForScene(
-    provider,
-    scene.character_ref,
-    characters
-  );
 
   console.log(
     `[TTS] Scene ${scene.scene_id} (${provider} | voice=${voice}${rate ? ` rate=${rate}` : ""}${pitch ? ` pitch=${pitch}` : ""}): đang tạo audio...`
