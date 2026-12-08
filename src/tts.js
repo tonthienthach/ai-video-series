@@ -9,6 +9,36 @@ const VBEE_TTS_ENDPOINT = "https://vbee.vn/api/v1/tts";
 // Microsoft Edge TTS thường ngắt kết nối nếu mở nhiều WebSocket song song từ cùng 1 IP
 const edgeQueue = pLimit(1);
 
+// Ký tự điều khiển (trừ tab/xuống dòng) làm hỏng SSML.
+const CONTROL_CHARS = new RegExp("[" + String.fromCharCode(0) + "-" + String.fromCharCode(8) + String.fromCharCode(11) + String.fromCharCode(12) + String.fromCharCode(14) + "-" + String.fromCharCode(31) + String.fromCharCode(127) + "]", "g");
+
+/**
+ * Chuẩn hoá văn bản trước khi đưa vào SSML của Edge TTS:
+ *  - NFC: văn bản copy từ Word/macOS có thể ở dạng NFD (dấu tách rời) làm TTS đọc sai.
+ *  - bỏ ký tự điều khiển.
+ *  - escape XML: msedge-tts chèn thẳng text vào <speak>, ký tự như & < > làm hỏng SSML.
+ */
+export function prepareSpeechText(text) {
+  return String(text ?? "")
+    .normalize("NFC")
+    .replace(CONTROL_CHARS, " ")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
+}
+
+/** File audio hợp lệ phải có kích thước tối thiểu (tránh file rỗng/cụt được coi là "đã xong"). */
+const MIN_AUDIO_BYTES = 1024;
+
+async function assertAudioFile(filePath) {
+  const stat = await fsp.stat(filePath);
+  if (stat.size < MIN_AUDIO_BYTES) {
+    throw new Error(`Audio quá nhỏ (${stat.size} bytes), có thể bị cắt cụt.`);
+  }
+}
+
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -66,15 +96,21 @@ async function synthesizeWithEdge({ text, outputPath, voice, rate, pitch }) {
 
       // Ở 2 lần thử cuối, fallback về rate/pitch mặc định phòng trường hợp Edge TTS từ chối prosody cực đoan
       const useFallbackProsody = attempt >= maxAttempts - 1;
-      const { audioStream } = tts.toStream(text, {
+      if (useFallbackProsody && (selectedRate !== "+0%" || selectedPitch !== "+0Hz")) {
+        console.warn(
+          `[TTS] Cảnh báo: dùng rate/pitch mặc định thay cho ${selectedRate}/${selectedPitch} (giọng nhân vật có thể không còn khác biệt).`
+        );
+      }
+      const { audioStream } = tts.toStream(prepareSpeechText(text), {
         rate: useFallbackProsody ? "+0%" : selectedRate,
         pitch: useFallbackProsody ? "+0Hz" : selectedPitch,
       });
 
       await fsp.mkdir(path.dirname(outputPath), { recursive: true });
 
+      const partPath = `${outputPath}.part`;
       await new Promise((resolve, reject) => {
-        const writeStream = fs.createWriteStream(outputPath);
+        const writeStream = fs.createWriteStream(partPath);
         const fail = (err) => {
           writeStream.destroy();
           reject(err);
@@ -84,6 +120,8 @@ async function synthesizeWithEdge({ text, outputPath, voice, rate, pitch }) {
         writeStream.on("finish", resolve);
         audioStream.pipe(writeStream);
       });
+      await assertAudioFile(partPath);
+      await fsp.rename(partPath, outputPath);
       // Giãn cách 2.5s giữa các request Edge TTS để tránh bị Microsoft ngắt kết nối do rate-limit
       await sleep(2500);
       return;
@@ -91,6 +129,7 @@ async function synthesizeWithEdge({ text, outputPath, voice, rate, pitch }) {
       lastError = err;
       resetSharedEdgeClient();
       await fsp.rm(outputPath, { force: true }).catch(() => {});
+      await fsp.rm(`${outputPath}.part`, { force: true }).catch(() => {});
       if (attempt < maxAttempts) {
         const delayMs = attempt * 3000;
         console.warn(

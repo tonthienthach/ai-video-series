@@ -135,7 +135,10 @@ export async function generateImage(prompt, outputPath, options = {}) {
       }
 
       await fs.mkdir(path.dirname(outputPath), { recursive: true });
-      await fs.writeFile(outputPath, buffer);
+      // Ghi atomic: file ảnh dở dang không bao giờ được coi là "đã tạo xong".
+      const partPath = `${outputPath}.part`;
+      await fs.writeFile(partPath, buffer);
+      await fs.rename(partPath, outputPath);
 
       console.log(
         `[Generator] Scene ${sceneId}: đã lưu ảnh -> ${path.basename(outputPath)}`
