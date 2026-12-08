@@ -5,6 +5,8 @@ export type JobStatus =
   | "completed"
   | "failed";
 
+export const ACTIVE_JOB_STATUSES: JobStatus[] = ["queued", "running"];
+
 export interface EpisodeOutputs {
   finalVideoUrl: string | null;
   cleanVideoUrl: string | null;
@@ -30,7 +32,7 @@ export interface EpisodeJobEntity {
   progress: number;
   logs: string[];
   outputs: EpisodeOutputs | null;
-  error?: string;
+  error?: string | null;
   createdAt: string;
   updatedAt: string;
 }

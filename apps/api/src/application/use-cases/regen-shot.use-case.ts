@@ -1,4 +1,10 @@
-import { Inject, Injectable, NotFoundException } from "@nestjs/common";
+import {
+  ConflictException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
+import { ACTIVE_JOB_STATUSES } from "../../domain/entities/episode-job.entity";
 import {
   JOB_REPOSITORY_PORT,
   JobRepositoryPort,
@@ -26,6 +32,18 @@ export class RegenShotUseCase {
   ) {
     const job = await this.jobRepo.getJob(jobId);
     if (!job) throw new NotFoundException("Không tìm thấy job.");
+    if (ACTIVE_JOB_STATUSES.includes(job.status)) {
+      throw new ConflictException("Job đang chạy, vui lòng đợi hoàn tất.");
+    }
+    if (!job.outputs?.storyboard) {
+      throw new ConflictException("Job chưa có storyboard để thao tác.");
+    }
+    await this.jobRepo.upsertJob({
+      id: job.id,
+      status: "queued",
+      stage: "queued",
+      error: null,
+    });
 
     this.engine.enqueuePipeline({
       jobId: job.id,

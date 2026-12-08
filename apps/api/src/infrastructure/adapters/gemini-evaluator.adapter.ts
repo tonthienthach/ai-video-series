@@ -1,4 +1,4 @@
-import { Injectable } from "@nestjs/common";
+import { BadGatewayException, BadRequestException, Injectable } from "@nestjs/common";
 import { GoogleGenAI, Type } from "@google/genai";
 import {
   ScriptEvaluatorPort,
@@ -52,10 +52,10 @@ export class GeminiEvaluatorAdapter implements ScriptEvaluatorPort {
   async evaluate(input: EvaluateScriptInput): Promise<ScriptEvaluation> {
     const apiKey = input.geminiApiKey || process.env.GEMINI_API_KEY;
     if (!apiKey || apiKey === "your_gemini_api_key_here") {
-      throw new Error("Thiếu GEMINI_API_KEY để chấm điểm kịch bản.");
+      throw new BadRequestException("Thiếu GEMINI_API_KEY để chấm điểm kịch bản.");
     }
     if (!input.scriptContent?.trim()) {
-      throw new Error("Nội dung kịch bản đang rỗng.");
+      throw new BadRequestException("Nội dung kịch bản đang rỗng.");
     }
 
     const ai = new GoogleGenAI({ apiKey });
@@ -90,7 +90,7 @@ Nếu total_score >= 75 thì verdict = "READY_FOR_PREPARE", ngược lại "NEED
             temperature: 0.2,
           },
         });
-        return JSON.parse(response.text || "{}") as ScriptEvaluation;
+        return this.normalize(JSON.parse(response.text || "{}"));
       } catch (err: any) {
         lastErr = err;
         const msg = String(err?.message || "");
@@ -99,8 +99,41 @@ Nếu total_score >= 75 thì verdict = "READY_FOR_PREPARE", ngược lại "NEED
         }
       }
     }
-    throw lastErr instanceof Error
-      ? lastErr
-      : new Error("Không thể chấm điểm kịch bản.");
+    throw new BadGatewayException(
+      `Không thể chấm điểm kịch bản: ${
+        lastErr instanceof Error ? lastErr.message : "lỗi không xác định"
+      }`
+    );
+  }
+
+  /**
+   * Không tin điểm tổng/verdict do LLM tự khai: kẹp từng tiêu chí về 0-20,
+   * tính lại tổng và verdict bằng code.
+   */
+  private normalize(raw: any): ScriptEvaluation {
+    const keys = [
+      "pacing",
+      "narrative_flow",
+      "visual_stillness",
+      "character_consistency",
+      "tts_readability",
+    ] as const;
+    const breakdown: Record<string, number> = {};
+    for (const k of keys) {
+      const n = Number(raw?.breakdown?.[k]);
+      if (!Number.isFinite(n)) {
+        throw new BadGatewayException("Kết quả chấm điểm không hợp lệ, vui lòng thử lại.");
+      }
+      breakdown[k] = Math.min(20, Math.max(0, Math.round(n)));
+    }
+    const total = keys.reduce((sum, k) => sum + breakdown[k], 0);
+    return {
+      ...raw,
+      breakdown,
+      total_score: total,
+      verdict: total >= 75 ? "READY_FOR_PREPARE" : "NEEDS_ADAPTATION",
+      warnings: Array.isArray(raw?.warnings) ? raw.warnings : [],
+      suggestions: Array.isArray(raw?.suggestions) ? raw.suggestions : [],
+    } as ScriptEvaluation;
   }
 }

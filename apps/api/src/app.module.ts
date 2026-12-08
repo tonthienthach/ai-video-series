@@ -1,4 +1,6 @@
 import { Module } from "@nestjs/common";
+import { APP_GUARD } from "@nestjs/core";
+import { AccessGuard } from "./common/access.guard";
 import { SCRIPT_REPOSITORY_PORT } from "./domain/ports/script-repository.port";
 import { JOB_REPOSITORY_PORT } from "./domain/ports/job-repository.port";
 import { SCRIPT_EVALUATOR_PORT } from "./domain/ports/script-evaluator.port";
@@ -44,6 +46,7 @@ const storeFactory = {
     EpisodesController,
   ],
   providers: [
+    { provide: APP_GUARD, useClass: AccessGuard },
     PrismaService,
     JsonStoreRepository,
     PrismaStoreRepository,

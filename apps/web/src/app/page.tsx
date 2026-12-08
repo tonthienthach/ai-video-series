@@ -45,6 +45,19 @@ interface Job {
   } | null;
 }
 
+function getAccessToken(): string {
+  if (typeof window === "undefined") return "";
+  return localStorage.getItem("access_token") || "";
+}
+
+/** fetch kèm access token (nếu backend bật API_ACCESS_TOKEN). */
+function apiFetch(input: string, init: RequestInit = {}) {
+  const token = getAccessToken();
+  const headers = new Headers(init.headers);
+  if (token) headers.set("x-access-token", token);
+  return fetch(input, { ...init, headers });
+}
+
 export default function StudioPage() {
   const [presets, setPresets] = useState<Preset[]>([]);
   const [selectedPresetId, setSelectedPresetId] = useState("vu-tru-tro-tan");
@@ -71,6 +84,7 @@ export default function StudioPage() {
   const [keyGemini, setKeyGemini] = useState("");
   const [keyCfAccount, setKeyCfAccount] = useState("");
   const [keyCfToken, setKeyCfToken] = useState("");
+  const [keyAccess, setKeyAccess] = useState("");
 
   const eventSourceRef = useRef<EventSource | null>(null);
 
@@ -98,9 +112,9 @@ export default function StudioPage() {
 
   async function refreshAll() {
     const [pRes, sRes, jRes] = await Promise.all([
-      fetch("/api/v1/presets"),
-      fetch("/api/v1/scripts"),
-      fetch("/api/v1/jobs"),
+      apiFetch("/api/v1/presets"),
+      apiFetch("/api/v1/scripts"),
+      apiFetch("/api/v1/jobs"),
     ]);
     const pData = await pRes.json();
     const sData = await sRes.json();
@@ -135,12 +149,24 @@ export default function StudioPage() {
   function subscribeJob(job: Job) {
     setActiveJob(job);
     eventSourceRef.current?.close();
-    const es = new EventSource(`/api/v1/jobs/${job.id}/events`);
+    const token = getAccessToken();
+    const es = new EventSource(
+      `/api/v1/jobs/${job.id}/events${
+        token ? `?access_token=${encodeURIComponent(token)}` : ""
+      }`
+    );
     eventSourceRef.current = es;
 
     es.onmessage = (ev) => {
-      const msg = JSON.parse(ev.data);
-      if (msg.type === "progress") {
+      let msg: any;
+      try {
+        msg = JSON.parse(ev.data);
+      } catch {
+        return;
+      }
+      if (msg.type === "snapshot") {
+        if (msg.job) setActiveJob(msg.job);
+      } else if (msg.type === "progress") {
         setActiveJob((prev) =>
           prev
             ? {
@@ -169,7 +195,7 @@ export default function StudioPage() {
     if (!scriptContent.trim()) return alert("Vui lòng nhập nội dung kịch bản.");
     setBusyAction("evaluate");
     try {
-      const res = await fetch("/api/v1/scripts/evaluate", {
+      const res = await apiFetch("/api/v1/scripts/evaluate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -193,7 +219,7 @@ export default function StudioPage() {
     if (!scriptContent.trim()) return alert("Vui lòng nhập nội dung kịch bản.");
     setBusyAction("adapt");
     try {
-      const res = await fetch("/api/v1/scripts/adapt", {
+      const res = await apiFetch("/api/v1/scripts/adapt", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -217,7 +243,7 @@ export default function StudioPage() {
 
   async function handleSaveScript() {
     if (!scriptContent.trim()) return alert("Kịch bản đang rỗng.");
-    const res = await fetch("/api/v1/scripts", {
+    const res = await apiFetch("/api/v1/scripts", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -255,7 +281,7 @@ export default function StudioPage() {
         apiKeys: getApiKeys(),
       })
     );
-    const res = await fetch("/api/v1/episodes/run", { method: "POST", body: form });
+    const res = await apiFetch("/api/v1/episodes/run", { method: "POST", body: form });
     const data = await res.json();
     if (!res.ok) return alert(`Lỗi: ${data.message || data.error}`);
     subscribeJob(data.job);
@@ -264,21 +290,29 @@ export default function StudioPage() {
 
   async function handleRegenShot(sceneId: number, type: "image" | "audio") {
     if (!activeJob) return;
-    await fetch(`/api/v1/episodes/${activeJob.id}/regen`, {
+    const res = await apiFetch(`/api/v1/episodes/${activeJob.id}/regen`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ sceneId, type, apiKeys: getApiKeys() }),
     });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      return alert(`Lỗi: ${err.message || res.statusText}`);
+    }
     subscribeJob(activeJob);
   }
 
   async function handleRenderFinal() {
     if (!activeJob) return;
-    await fetch(`/api/v1/episodes/${activeJob.id}/render`, {
+    const res = await apiFetch(`/api/v1/episodes/${activeJob.id}/render`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ apiKeys: getApiKeys() }),
     });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      return alert(`Lỗi: ${err.message || res.statusText}`);
+    }
     subscribeJob(activeJob);
     setActiveTab("editor");
   }
@@ -304,6 +338,7 @@ export default function StudioPage() {
             setKeyGemini(localStorage.getItem("byok_gemini") || "");
             setKeyCfAccount(localStorage.getItem("byok_cf_account") || "");
             setKeyCfToken(localStorage.getItem("byok_cf_token") || "");
+            setKeyAccess(localStorage.getItem("access_token") || "");
             setKeysModalOpen(true);
           }}
           className="px-3 py-1.5 rounded-lg border border-slate-700 hover:bg-slate-800 text-xs font-medium"
@@ -784,6 +819,13 @@ export default function StudioPage() {
                 placeholder="CF_API_TOKEN"
                 className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2"
               />
+              <input
+                type="password"
+                value={keyAccess}
+                onChange={(e) => setKeyAccess(e.target.value)}
+                placeholder="Access token của server (nếu được yêu cầu)"
+                className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2"
+              />
             </div>
             <div className="flex justify-end gap-2">
               <button
@@ -797,6 +839,7 @@ export default function StudioPage() {
                   localStorage.setItem("byok_gemini", keyGemini.trim());
                   localStorage.setItem("byok_cf_account", keyCfAccount.trim());
                   localStorage.setItem("byok_cf_token", keyCfToken.trim());
+                  localStorage.setItem("access_token", keyAccess.trim());
                   setKeysModalOpen(false);
                 }}
                 className="px-3 py-1.5 rounded-lg bg-indigo-600 text-xs font-medium"

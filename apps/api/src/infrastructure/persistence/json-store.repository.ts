@@ -29,36 +29,59 @@ export class JsonStoreRepository
   private readonly dataDir = path.resolve(process.cwd(), "data");
   private readonly storePath = path.join(this.dataDir, "store.json");
 
+  // Mọi thao tác đọc-sửa-ghi chạy tuần tự để không ghi đè lẫn nhau.
+  private lock: Promise<unknown> = Promise.resolve();
+
+  private withLock<T>(fn: () => Promise<T>): Promise<T> {
+    const run = this.lock.then(fn, fn);
+    this.lock = run.catch(() => undefined);
+    return run;
+  }
+
   private async ensureStore(): Promise<StoreData> {
     await fs.mkdir(this.dataDir, { recursive: true });
+    let raw: string;
     try {
-      const raw = await fs.readFile(this.storePath, "utf-8");
+      raw = await fs.readFile(this.storePath, "utf-8");
+    } catch (err: any) {
+      if (err?.code === "ENOENT") {
+        const fresh = structuredClone(DEFAULT_STORE);
+        await this.saveStore(fresh);
+        return fresh;
+      }
+      throw err;
+    }
+    try {
       return JSON.parse(raw) as StoreData;
     } catch {
-      await fs.writeFile(
-        this.storePath,
-        JSON.stringify(DEFAULT_STORE, null, 2),
-        "utf-8"
+      // Không bao giờ tự reset: giữ file hỏng để có thể khôi phục thủ công.
+      const backup = `${this.storePath}.corrupt-${Date.now()}`;
+      await fs.copyFile(this.storePath, backup).catch(() => {});
+      throw new Error(
+        `store.json bị hỏng (đã sao lưu tại ${backup}). Hãy kiểm tra thủ công.`
       );
-      return structuredClone(DEFAULT_STORE);
     }
   }
 
+  /** Ghi atomic: ghi file tạm rồi rename, không bao giờ để lại file ghi dở. */
   private async saveStore(store: StoreData): Promise<void> {
     await fs.mkdir(this.dataDir, { recursive: true });
-    await fs.writeFile(
-      this.storePath,
-      JSON.stringify(store, null, 2),
-      "utf-8"
-    );
+    const tmp = `${this.storePath}.${process.pid}.${Date.now()}.tmp`;
+    await fs.writeFile(tmp, JSON.stringify(store, null, 2), "utf-8");
+    await fs.rename(tmp, this.storePath);
   }
 
-  async listScripts(): Promise<ScriptEntity[]> {
-    const store = await this.ensureStore();
-    return store.scripts;
+  listScripts(): Promise<ScriptEntity[]> {
+    return this.withLock(async () => (await this.ensureStore()).scripts);
   }
 
-  async saveScriptVersion(
+  saveScriptVersion(
+    input: SaveScriptInput
+  ): Promise<{ script: ScriptEntity; version: ScriptVersion }> {
+    return this.withLock(() => this.saveScriptVersionUnsafe(input));
+  }
+
+  private async saveScriptVersionUnsafe(
     input: SaveScriptInput
   ): Promise<{ script: ScriptEntity; version: ScriptVersion }> {
     const store = await this.ensureStore();
@@ -100,17 +123,24 @@ export class JsonStoreRepository
     return { script, version };
   }
 
-  async listJobs(): Promise<EpisodeJobEntity[]> {
-    const store = await this.ensureStore();
-    return store.jobs;
+  listJobs(): Promise<EpisodeJobEntity[]> {
+    return this.withLock(async () => (await this.ensureStore()).jobs);
   }
 
-  async getJob(jobId: string): Promise<EpisodeJobEntity | null> {
-    const store = await this.ensureStore();
-    return store.jobs.find((j) => j.id === jobId) || null;
+  getJob(jobId: string): Promise<EpisodeJobEntity | null> {
+    return this.withLock(
+      async () =>
+        (await this.ensureStore()).jobs.find((j) => j.id === jobId) || null
+    );
   }
 
-  async upsertJob(
+  upsertJob(
+    jobData: Partial<EpisodeJobEntity> & { id: string }
+  ): Promise<EpisodeJobEntity> {
+    return this.withLock(() => this.upsertJobUnsafe(jobData));
+  }
+
+  private async upsertJobUnsafe(
     jobData: Partial<EpisodeJobEntity> & { id: string }
   ): Promise<EpisodeJobEntity> {
     const store = await this.ensureStore();
