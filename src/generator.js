@@ -1,5 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
+import { env } from "./credentials.js";
 
 const DEFAULT_CF_MODEL = "@cf/black-forest-labs/flux-1-schnell";
 const MAX_RETRIES = 3;
@@ -8,6 +9,21 @@ const REQUEST_TIMEOUT_MS = 90000;
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/** Model sinh ảnh đang dùng. */
+export function resolveImageModel() {
+  return env("CF_IMAGE_MODEL") || DEFAULT_CF_MODEL;
+}
+
+/** Prompt cuối cùng gửi lên model (đã gắn hậu tố style). Dùng chung với khoá manifest. */
+export function buildFinalPrompt(prompt, styleSuffix = "") {
+  const trimmedPrompt = String(prompt || "").trim();
+  const suffix = String(styleSuffix || "").trim();
+  return suffix &&
+    !trimmedPrompt.toLowerCase().includes(suffix.slice(0, 24).toLowerCase())
+    ? `${trimmedPrompt}, ${suffix}`
+    : trimmedPrompt;
 }
 
 function resolveDimensions(aspectRatio = "9:16") {
@@ -51,8 +67,8 @@ export async function generateImage(prompt, outputPath, options = {}) {
     }
   }
 
-  const accountId = process.env.CF_ACCOUNT_ID;
-  const apiToken = process.env.CF_API_TOKEN;
+  const accountId = env("CF_ACCOUNT_ID");
+  const apiToken = env("CF_API_TOKEN");
 
   if (!accountId || accountId === "your_cloudflare_account_id_here") {
     throw new Error(
@@ -69,16 +85,11 @@ export async function generateImage(prompt, outputPath, options = {}) {
     throw new Error(`Scene ${sceneId}: image_prompt bị rỗng.`);
   }
 
-  const model = process.env.CF_IMAGE_MODEL || DEFAULT_CF_MODEL;
+  const model = resolveImageModel();
   const { width, height } = resolveDimensions(aspectRatio);
   const url = `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/${model}`;
 
-  const trimmedPrompt = prompt.trim();
-  const suffix = String(styleSuffix || "").trim();
-  const finalPrompt =
-    suffix && !trimmedPrompt.toLowerCase().includes(suffix.slice(0, 24).toLowerCase())
-      ? `${trimmedPrompt}, ${suffix}`
-      : trimmedPrompt;
+  const finalPrompt = buildFinalPrompt(prompt, styleSuffix);
 
   let lastError;
   for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
@@ -134,7 +145,10 @@ export async function generateImage(prompt, outputPath, options = {}) {
       }
 
       await fs.mkdir(path.dirname(outputPath), { recursive: true });
-      await fs.writeFile(outputPath, buffer);
+      // Ghi atomic: file ảnh dở dang không bao giờ được coi là "đã tạo xong".
+      const partPath = `${outputPath}.part`;
+      await fs.writeFile(partPath, buffer);
+      await fs.rename(partPath, outputPath);
 
       console.log(
         `[Generator] Scene ${sceneId}: đã lưu ảnh -> ${path.basename(outputPath)}`

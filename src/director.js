@@ -1,6 +1,12 @@
 import fs from "node:fs/promises";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { GoogleGenAI, Type } from "@google/genai";
+import { env } from "./credentials.js";
+import { hashOf } from "./manifest.js";
+
+// Thư mục gốc repo: không phụ thuộc process.cwd() (API chạy từ apps/api).
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 const STORYBOARD_SCHEMA = {
   type: Type.ARRAY,
@@ -46,7 +52,7 @@ const STORYBOARD_SCHEMA = {
 
 async function callGeminiWithFallback(ai, systemInstruction, userPrompt) {
   const candidateModels = [
-    process.env.GEMINI_DIRECTOR_MODEL || "gemini-3.5-flash-lite",
+    env("GEMINI_DIRECTOR_MODEL") || "gemini-3.5-flash-lite",
     "gemini-2.5-flash-lite",
     "gemini-3.5-flash",
   ];
@@ -141,6 +147,53 @@ function splitScreenplayIntoScenes(scriptContent) {
   return chunks;
 }
 
+/** Tăng số này khi đổi prompt/logic của Director để storyboard cũ được tạo lại. */
+const DIRECTOR_VERSION = 1;
+
+async function readOptionalDoc(relPath) {
+  if (!relPath) return "";
+  try {
+    return await fs.readFile(path.resolve(REPO_ROOT, relPath), "utf-8");
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * Khoá nội dung của storyboard: hash mọi đầu vào ảnh hưởng tới kết quả Director.
+ * Sửa kịch bản, đổi style hay thay nhân vật -> khoá đổi -> storyboard được tạo lại.
+ */
+export async function computeStoryboardInputsHash({
+  scriptPath,
+  styleGuide = {},
+  characters = {},
+}) {
+  const script = await fs.readFile(scriptPath, "utf-8");
+  const [styleDoc, bible] = await Promise.all([
+    readOptionalDoc(styleGuide.style_doc),
+    readOptionalDoc(styleGuide.character_bible),
+  ]);
+  const lockedCharacters = Object.fromEntries(
+    Object.entries(characters || {}).map(([name, c]) => [
+      name,
+      { description: c?.description, visual_lock: c?.visual_lock },
+    ])
+  );
+  return hashOf({
+    v: DIRECTOR_VERSION,
+    script: script.normalize("NFC"),
+    style: {
+      visual_style: styleGuide.visual_style,
+      prompt_suffix: styleGuide.prompt_suffix,
+      negative_constraints: styleGuide.negative_constraints,
+      strict_character_lock: Boolean(styleGuide.strict_character_lock),
+    },
+    styleDoc,
+    bible,
+    characters: lockedCharacters,
+  });
+}
+
 /**
  * Tạo hoặc tải lại storyboard.json từ kịch bản thô bằng Gemini.
  * Hỗ trợ tách từng Cảnh lớn thành nhiều shot chi tiết để đảm bảo đủ thời lượng kịch bản.
@@ -172,7 +225,7 @@ export async function generateStoryboard({
     // File chưa tồn tại hoặc không hợp lệ -> tiến hành tạo mới
   }
 
-  const apiKey = process.env.GEMINI_API_KEY;
+  const apiKey = env("GEMINI_API_KEY");
   if (!apiKey || apiKey === "your_gemini_api_key_here") {
     throw new Error(
       "Thiếu GEMINI_API_KEY trong file .env. Vui lòng cấu hình trước khi chạy."
@@ -189,7 +242,7 @@ export async function generateStoryboard({
   let styleDocSection = "";
   if (styleGuide.style_doc) {
     try {
-      const docAbsPath = path.resolve(process.cwd(), styleGuide.style_doc);
+      const docAbsPath = path.resolve(REPO_ROOT, styleGuide.style_doc);
       const docContent = await fs.readFile(docAbsPath, "utf-8");
       if (docContent.trim()) {
         styleDocSection += `\n\n### Master Visual Style Guide (${styleGuide.style_doc}):\n${docContent.trim()}`;
@@ -201,7 +254,7 @@ export async function generateStoryboard({
   if (styleGuide.character_bible) {
     try {
       const bibleAbsPath = path.resolve(
-        process.cwd(),
+        REPO_ROOT,
         styleGuide.character_bible
       );
       const bibleContent = await fs.readFile(bibleAbsPath, "utf-8");

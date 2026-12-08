@@ -10,8 +10,6 @@ export interface ApiKeysInput {
 }
 
 export interface AdaptScriptInput {
-  seriesName: string;
-  episodeName: string;
   scriptContent: string;
   characters?: Record<string, any>;
   apiKeys?: ApiKeysInput;
@@ -34,7 +32,7 @@ export interface EnqueuePipelineInput {
 }
 
 export interface VideoEnginePort {
-  getEpisodeDir(seriesName: string, episodeName: string): string;
+  getJobDir(jobId: string): string;
   adaptScript(input: AdaptScriptInput): Promise<string>;
   enqueuePipeline(input: EnqueuePipelineInput): void;
 }

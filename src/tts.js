@@ -3,10 +3,41 @@ import fsp from "node:fs/promises";
 import path from "node:path";
 import pLimit from "p-limit";
 import { MsEdgeTTS, OUTPUT_FORMAT } from "msedge-tts";
+import { env } from "./credentials.js";
 
 const VBEE_TTS_ENDPOINT = "https://vbee.vn/api/v1/tts";
 // Microsoft Edge TTS thường ngắt kết nối nếu mở nhiều WebSocket song song từ cùng 1 IP
 const edgeQueue = pLimit(1);
+
+// Ký tự điều khiển (trừ tab/xuống dòng) làm hỏng SSML.
+const CONTROL_CHARS = new RegExp("[" + String.fromCharCode(0) + "-" + String.fromCharCode(8) + String.fromCharCode(11) + String.fromCharCode(12) + String.fromCharCode(14) + "-" + String.fromCharCode(31) + String.fromCharCode(127) + "]", "g");
+
+/**
+ * Chuẩn hoá văn bản trước khi đưa vào SSML của Edge TTS:
+ *  - NFC: văn bản copy từ Word/macOS có thể ở dạng NFD (dấu tách rời) làm TTS đọc sai.
+ *  - bỏ ký tự điều khiển.
+ *  - escape XML: msedge-tts chèn thẳng text vào <speak>, ký tự như & < > làm hỏng SSML.
+ */
+export function prepareSpeechText(text) {
+  return String(text ?? "")
+    .normalize("NFC")
+    .replace(CONTROL_CHARS, " ")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
+}
+
+/** File audio hợp lệ phải có kích thước tối thiểu (tránh file rỗng/cụt được coi là "đã xong"). */
+const MIN_AUDIO_BYTES = 1024;
+
+async function assertAudioFile(filePath) {
+  const stat = await fsp.stat(filePath);
+  if (stat.size < MIN_AUDIO_BYTES) {
+    throw new Error(`Audio quá nhỏ (${stat.size} bytes), có thể bị cắt cụt.`);
+  }
+}
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -52,9 +83,9 @@ export function closeTtsClients() {
  */
 async function synthesizeWithEdge({ text, outputPath, voice, rate, pitch }) {
   const selectedVoice =
-    voice || process.env.EDGE_VOICE || "vi-VN-HoaiMyNeural";
-  const selectedRate = rate ?? process.env.EDGE_RATE ?? "+0%";
-  const selectedPitch = pitch ?? process.env.EDGE_PITCH ?? "+0Hz";
+    voice || env("EDGE_VOICE") || "vi-VN-HoaiMyNeural";
+  const selectedRate = rate ?? env("EDGE_RATE") ?? "+0%";
+  const selectedPitch = pitch ?? env("EDGE_PITCH") ?? "+0Hz";
 
   const maxAttempts = 6;
   let lastError;
@@ -65,15 +96,21 @@ async function synthesizeWithEdge({ text, outputPath, voice, rate, pitch }) {
 
       // Ở 2 lần thử cuối, fallback về rate/pitch mặc định phòng trường hợp Edge TTS từ chối prosody cực đoan
       const useFallbackProsody = attempt >= maxAttempts - 1;
-      const { audioStream } = tts.toStream(text, {
+      if (useFallbackProsody && (selectedRate !== "+0%" || selectedPitch !== "+0Hz")) {
+        console.warn(
+          `[TTS] Cảnh báo: dùng rate/pitch mặc định thay cho ${selectedRate}/${selectedPitch} (giọng nhân vật có thể không còn khác biệt).`
+        );
+      }
+      const { audioStream } = tts.toStream(prepareSpeechText(text), {
         rate: useFallbackProsody ? "+0%" : selectedRate,
         pitch: useFallbackProsody ? "+0Hz" : selectedPitch,
       });
 
       await fsp.mkdir(path.dirname(outputPath), { recursive: true });
 
+      const partPath = `${outputPath}.part`;
       await new Promise((resolve, reject) => {
-        const writeStream = fs.createWriteStream(outputPath);
+        const writeStream = fs.createWriteStream(partPath);
         const fail = (err) => {
           writeStream.destroy();
           reject(err);
@@ -83,6 +120,8 @@ async function synthesizeWithEdge({ text, outputPath, voice, rate, pitch }) {
         writeStream.on("finish", resolve);
         audioStream.pipe(writeStream);
       });
+      await assertAudioFile(partPath);
+      await fsp.rename(partPath, outputPath);
       // Giãn cách 2.5s giữa các request Edge TTS để tránh bị Microsoft ngắt kết nối do rate-limit
       await sleep(2500);
       return;
@@ -90,6 +129,7 @@ async function synthesizeWithEdge({ text, outputPath, voice, rate, pitch }) {
       lastError = err;
       resetSharedEdgeClient();
       await fsp.rm(outputPath, { force: true }).catch(() => {});
+      await fsp.rm(`${outputPath}.part`, { force: true }).catch(() => {});
       if (attempt < maxAttempts) {
         const delayMs = attempt * 3000;
         console.warn(
@@ -113,8 +153,8 @@ async function synthesizeWithEdge({ text, outputPath, voice, rate, pitch }) {
  * @param {number} [params.speedRate] - Tốc độ đọc (mặc định 1.0)
  */
 async function synthesizeWithVbee({ text, outputPath, voiceCode, speedRate }) {
-  const token = process.env.VBEE_API_TOKEN;
-  const appId = process.env.VBEE_APP_ID;
+  const token = env("VBEE_API_TOKEN");
+  const appId = env("VBEE_APP_ID");
 
   if (!token || token === "your_vbee_api_token_here") {
     throw new Error("Thiếu VBEE_API_TOKEN trong file .env.");
@@ -125,9 +165,9 @@ async function synthesizeWithVbee({ text, outputPath, voiceCode, speedRate }) {
 
   const selectedVoice =
     voiceCode ||
-    process.env.VBEE_VOICE_CODE ||
+    env("VBEE_VOICE_CODE") ||
     "hn_female_ngochuyen_full_48k-fhg";
-  const speed = Number(speedRate ?? process.env.VBEE_SPEED_RATE ?? 1.0);
+  const speed = Number(speedRate ?? env("VBEE_SPEED_RATE") ?? 1.0);
 
   const createRes = await fetch(VBEE_TTS_ENDPOINT, {
     method: "POST",
@@ -226,7 +266,7 @@ function resolveVoiceForScene(provider, characterRef, characters = {}) {
         (charConfig?.voice_code && !charConfig.voice_code.includes("Neural")
           ? charConfig.voice_code
           : null) ||
-        process.env.VBEE_VOICE_CODE ||
+        env("VBEE_VOICE_CODE") ||
         "hn_female_ngochuyen_full_48k-fhg",
       rate: undefined,
       pitch: undefined,
@@ -239,11 +279,27 @@ function resolveVoiceForScene(provider, characterRef, characters = {}) {
       (charConfig?.voice_code && charConfig.voice_code.includes("Neural")
         ? charConfig.voice_code
         : null) ||
-      process.env.EDGE_VOICE ||
+      env("EDGE_VOICE") ||
       "vi-VN-HoaiMyNeural",
     rate: charConfig?.rate,
     pitch: charConfig?.pitch,
   };
+}
+
+/**
+ * Mô tả giọng sẽ dùng cho một cảnh (provider, voice, rate, pitch).
+ * Dùng cả khi tạo audio lẫn khi tính khoá manifest, để hai nơi luôn nhất quán.
+ */
+export function describeSceneVoice({ scene, characters = {}, styleGuide = {} }) {
+  const provider = (env("TTS_PROVIDER") || styleGuide.tts_provider || "edge")
+    .toLowerCase()
+    .trim();
+  const { voice, rate, pitch } = resolveVoiceForScene(
+    provider,
+    scene.character_ref,
+    characters
+  );
+  return { provider, voice, rate, pitch };
 }
 
 /**
@@ -278,23 +334,15 @@ export async function generateSceneAudio({
     }
   }
 
-  const provider = (
-    process.env.TTS_PROVIDER ||
-    styleGuide.tts_provider ||
-    "edge"
-  )
-    .toLowerCase()
-    .trim();
+  const { provider, voice, rate, pitch } = describeSceneVoice({
+    scene,
+    characters,
+    styleGuide,
+  });
 
   if (!scene.narration || !scene.narration.trim()) {
     throw new Error(`Scene ${scene.scene_id} không có nội dung narration.`);
   }
-
-  const { voice, rate, pitch } = resolveVoiceForScene(
-    provider,
-    scene.character_ref,
-    characters
-  );
 
   console.log(
     `[TTS] Scene ${scene.scene_id} (${provider} | voice=${voice}${rate ? ` rate=${rate}` : ""}${pitch ? ` pitch=${pitch}` : ""}): đang tạo audio...`

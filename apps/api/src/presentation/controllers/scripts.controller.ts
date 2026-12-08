@@ -1,4 +1,5 @@
 import { BadRequestException, Body, Controller, Get, Post } from "@nestjs/common";
+import { sanitizeApiKeys, sanitizeCharacters, sanitizeStyleGuide } from "../../common/sanitize-input";
 import { ManageScriptsUseCase } from "../../application/use-cases/manage-scripts.use-case";
 import { EvaluateScriptUseCase } from "../../application/use-cases/evaluate-script.use-case";
 import { AdaptScriptUseCase } from "../../application/use-cases/adapt-script.use-case";
@@ -19,8 +20,11 @@ export class ScriptsController {
 
   @Post()
   async save(@Body() body: any) {
-    if (!body?.content?.trim()) {
+    if (typeof body?.content !== "string" || !body.content.trim()) {
       throw new BadRequestException("Nội dung kịch bản không được rỗng.");
+    }
+    if (body.content.length > 300_000) {
+      throw new BadRequestException("Kịch bản quá dài (tối đa 300.000 ký tự).");
     }
     return this.manageScripts.saveVersion({
       id: body.id,
@@ -34,25 +38,26 @@ export class ScriptsController {
   @Post("evaluate")
   async evaluate(@Body() body: any) {
     const evaluation = await this.evaluateScript.execute({
-      scriptContent: body?.scriptContent,
-      styleGuide: body?.styleGuide,
-      characters: body?.characters,
-      geminiApiKey: body?.apiKeys?.geminiApiKey,
+      scriptContent: typeof body?.scriptContent === "string" ? body.scriptContent : "",
+      styleGuide: sanitizeStyleGuide(body?.styleGuide),
+      characters: sanitizeCharacters(body?.characters),
+      geminiApiKey: sanitizeApiKeys(body?.apiKeys).geminiApiKey,
     });
     return { evaluation };
   }
 
   @Post("adapt")
   async adapt(@Body() body: any) {
-    if (!body?.scriptContent?.trim()) {
+    if (typeof body?.scriptContent !== "string" || !body.scriptContent.trim()) {
       throw new BadRequestException("Thiếu nội dung kịch bản.");
     }
+    if (body.scriptContent.length > 300_000) {
+      throw new BadRequestException("Kịch bản quá dài (tối đa 300.000 ký tự).");
+    }
     const adaptedContent = await this.adaptScript.execute({
-      seriesName: body.seriesName || "custom-series",
-      episodeName: body.episodeName || "tap_01",
       scriptContent: body.scriptContent,
-      characters: body.characters,
-      apiKeys: body.apiKeys,
+      characters: sanitizeCharacters(body.characters),
+      apiKeys: sanitizeApiKeys(body.apiKeys),
     });
     return { adaptedContent };
   }
