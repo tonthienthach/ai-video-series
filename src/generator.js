@@ -1,5 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
+import { env } from "./credentials.js";
 
 const DEFAULT_CF_MODEL = "@cf/black-forest-labs/flux-1-schnell";
 const MAX_RETRIES = 3;
@@ -51,8 +52,8 @@ export async function generateImage(prompt, outputPath, options = {}) {
     }
   }
 
-  const accountId = process.env.CF_ACCOUNT_ID;
-  const apiToken = process.env.CF_API_TOKEN;
+  const accountId = env("CF_ACCOUNT_ID");
+  const apiToken = env("CF_API_TOKEN");
 
   if (!accountId || accountId === "your_cloudflare_account_id_here") {
     throw new Error(
@@ -69,7 +70,7 @@ export async function generateImage(prompt, outputPath, options = {}) {
     throw new Error(`Scene ${sceneId}: image_prompt bị rỗng.`);
   }
 
-  const model = process.env.CF_IMAGE_MODEL || DEFAULT_CF_MODEL;
+  const model = env("CF_IMAGE_MODEL") || DEFAULT_CF_MODEL;
   const { width, height } = resolveDimensions(aspectRatio);
   const url = `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/${model}`;
 

@@ -3,6 +3,7 @@ import fsp from "node:fs/promises";
 import path from "node:path";
 import pLimit from "p-limit";
 import { MsEdgeTTS, OUTPUT_FORMAT } from "msedge-tts";
+import { env } from "./credentials.js";
 
 const VBEE_TTS_ENDPOINT = "https://vbee.vn/api/v1/tts";
 // Microsoft Edge TTS thường ngắt kết nối nếu mở nhiều WebSocket song song từ cùng 1 IP
@@ -52,9 +53,9 @@ export function closeTtsClients() {
  */
 async function synthesizeWithEdge({ text, outputPath, voice, rate, pitch }) {
   const selectedVoice =
-    voice || process.env.EDGE_VOICE || "vi-VN-HoaiMyNeural";
-  const selectedRate = rate ?? process.env.EDGE_RATE ?? "+0%";
-  const selectedPitch = pitch ?? process.env.EDGE_PITCH ?? "+0Hz";
+    voice || env("EDGE_VOICE") || "vi-VN-HoaiMyNeural";
+  const selectedRate = rate ?? env("EDGE_RATE") ?? "+0%";
+  const selectedPitch = pitch ?? env("EDGE_PITCH") ?? "+0Hz";
 
   const maxAttempts = 6;
   let lastError;
@@ -113,8 +114,8 @@ async function synthesizeWithEdge({ text, outputPath, voice, rate, pitch }) {
  * @param {number} [params.speedRate] - Tốc độ đọc (mặc định 1.0)
  */
 async function synthesizeWithVbee({ text, outputPath, voiceCode, speedRate }) {
-  const token = process.env.VBEE_API_TOKEN;
-  const appId = process.env.VBEE_APP_ID;
+  const token = env("VBEE_API_TOKEN");
+  const appId = env("VBEE_APP_ID");
 
   if (!token || token === "your_vbee_api_token_here") {
     throw new Error("Thiếu VBEE_API_TOKEN trong file .env.");
@@ -125,9 +126,9 @@ async function synthesizeWithVbee({ text, outputPath, voiceCode, speedRate }) {
 
   const selectedVoice =
     voiceCode ||
-    process.env.VBEE_VOICE_CODE ||
+    env("VBEE_VOICE_CODE") ||
     "hn_female_ngochuyen_full_48k-fhg";
-  const speed = Number(speedRate ?? process.env.VBEE_SPEED_RATE ?? 1.0);
+  const speed = Number(speedRate ?? env("VBEE_SPEED_RATE") ?? 1.0);
 
   const createRes = await fetch(VBEE_TTS_ENDPOINT, {
     method: "POST",
@@ -226,7 +227,7 @@ function resolveVoiceForScene(provider, characterRef, characters = {}) {
         (charConfig?.voice_code && !charConfig.voice_code.includes("Neural")
           ? charConfig.voice_code
           : null) ||
-        process.env.VBEE_VOICE_CODE ||
+        env("VBEE_VOICE_CODE") ||
         "hn_female_ngochuyen_full_48k-fhg",
       rate: undefined,
       pitch: undefined,
@@ -239,7 +240,7 @@ function resolveVoiceForScene(provider, characterRef, characters = {}) {
       (charConfig?.voice_code && charConfig.voice_code.includes("Neural")
         ? charConfig.voice_code
         : null) ||
-      process.env.EDGE_VOICE ||
+      env("EDGE_VOICE") ||
       "vi-VN-HoaiMyNeural",
     rate: charConfig?.rate,
     pitch: charConfig?.pitch,
@@ -279,7 +280,7 @@ export async function generateSceneAudio({
   }
 
   const provider = (
-    process.env.TTS_PROVIDER ||
+    env("TTS_PROVIDER") ||
     styleGuide.tts_provider ||
     "edge"
   )

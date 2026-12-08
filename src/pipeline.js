@@ -16,6 +16,12 @@ import {
 } from "./editor.js";
 import { runQualityComparison } from "./reviewer.js";
 
+function resolveConcurrency(value, fallback = 3, max = 4) {
+  const n = Math.floor(Number(value));
+  if (!Number.isFinite(n) || n < 1) return fallback;
+  return Math.min(n, max);
+}
+
 function padSceneId(sceneId) {
   return String(sceneId).padStart(3, "0");
 }
@@ -81,7 +87,7 @@ export async function runPrepareStage({
     characters,
   });
 
-  const concurrency = Number(styleGuide.concurrency || 3);
+  const concurrency = resolveConcurrency(styleGuide.concurrency);
   const limit = pLimit(concurrency);
   onProgress({
     stage: "prepare",
@@ -137,6 +143,15 @@ export async function runPrepareStage({
   };
 }
 
+/** Xoá clip đã ghép của một cảnh để lần render sau dựng lại từ ảnh/audio mới. */
+async function invalidateMergedClip(dirs, scene) {
+  const mergedPath = path.join(
+    dirs.merged,
+    `scene_${padSceneId(scene.scene_id)}.mp4`
+  );
+  await fs.rm(mergedPath, { force: true });
+}
+
 export async function runRegenStage({
   dirs,
   styleGuide,
@@ -163,6 +178,7 @@ export async function runRegenStage({
       styleSuffix: styleGuide.prompt_suffix,
       force: true,
     });
+    await invalidateMergedClip(dirs, scene);
   }
 
   if (regenAudioId !== undefined) {
@@ -183,6 +199,7 @@ export async function runRegenStage({
         styleGuide,
         force: true,
       });
+      await invalidateMergedClip(dirs, scene);
     } finally {
       closeTtsClients();
     }
@@ -226,7 +243,7 @@ export async function runRenderStage({
     }
   }
 
-  const concurrency = Number(styleGuide.concurrency || 3);
+  const concurrency = resolveConcurrency(styleGuide.concurrency);
   const limit = pLimit(concurrency);
 
   onProgress({

@@ -323,13 +323,29 @@ function escapeSrtPathForFfmpeg(filePath) {
 /**
  * Tạo chuỗi force_style cho bộ lọc subtitles từ config/style_guide.json.
  */
+function clampNumber(value, fallback, min, max) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(max, Math.max(min, n));
+}
+
+function safeAssColor(value, fallback) {
+  return /^&H[0-9A-Fa-f]{8}$/.test(String(value ?? "")) ? String(value) : fallback;
+}
+
+function safeFontName(value) {
+  // Chỉ cho phép ký tự an toàn trong tên font để không thoát khỏi chuỗi force_style.
+  const name = String(value ?? "").trim();
+  return /^[\p{L}\p{N} _-]{1,64}$/u.test(name) ? name : "Arial";
+}
+
 function buildSubtitleForceStyle(subtitleConfig = {}) {
-  const fontName = subtitleConfig.font_name || "Arial";
-  const fontSize = Number(subtitleConfig.font_size ?? 18);
-  const primaryColor = subtitleConfig.primary_color || "&H00FFFFFF";
-  const outlineColor = subtitleConfig.outline_color || "&H00000000";
-  const outline = Number(subtitleConfig.outline ?? 2);
-  const marginV = Number(subtitleConfig.margin_v ?? 45);
+  const fontName = safeFontName(subtitleConfig.font_name || "Arial");
+  const fontSize = clampNumber(subtitleConfig.font_size, 18, 6, 72);
+  const primaryColor = safeAssColor(subtitleConfig.primary_color, "&H00FFFFFF");
+  const outlineColor = safeAssColor(subtitleConfig.outline_color, "&H00000000");
+  const outline = clampNumber(subtitleConfig.outline, 2, 0, 8);
+  const marginV = clampNumber(subtitleConfig.margin_v, 45, 0, 300);
 
   return `FontName=${fontName},FontSize=${fontSize},PrimaryColour=${primaryColor},OutlineColour=${outlineColor},BorderStyle=1,Outline=${outline},Shadow=1,Alignment=2,MarginV=${marginV}`;
 }

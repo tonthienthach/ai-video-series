@@ -1,10 +1,11 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { GoogleGenAI } from "@google/genai";
+import { env } from "./credentials.js";
 
 async function callGeminiTextWithFallback(ai, systemInstruction, userPrompt) {
   const candidateModels = [
-    process.env.GEMINI_DIRECTOR_MODEL || "gemini-3.5-flash-lite",
+    env("GEMINI_DIRECTOR_MODEL") || "gemini-3.5-flash-lite",
     "gemini-2.5-flash-lite",
     "gemini-3.5-flash",
   ];
@@ -75,7 +76,7 @@ export async function adaptScriptForStorytelling({
     // Chưa tồn tại -> tiến hành chuyển thể
   }
 
-  const apiKey = process.env.GEMINI_API_KEY;
+  const apiKey = env("GEMINI_API_KEY");
   if (!apiKey || apiKey === "your_gemini_api_key_here") {
     throw new Error("Thiếu GEMINI_API_KEY trong .env.");
   }
