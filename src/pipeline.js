@@ -9,6 +9,7 @@ import { generateImage } from "./generator.js";
 import {
   createMotionClip,
   getAudioDuration,
+  getMediaDuration,
   generateEpisodeSrt,
   findBgmFile,
   concatScenes,
@@ -88,7 +89,9 @@ export async function runPrepareStage({
   });
 
   const concurrency = resolveConcurrency(styleGuide.concurrency);
-  const limit = pLimit(concurrency);
+  // Tách limiter: giọng đọc (Edge TTS tự xếp hàng 1 luồng bên trong) không chiếm slot của việc sinh ảnh.
+  const audioLimit = pLimit(concurrency);
+  const imageLimit = pLimit(concurrency);
   onProgress({
     stage: "prepare",
     current: 0,
@@ -104,7 +107,7 @@ export async function runPrepareStage({
     const imagePath = path.join(dirs.images, `scene_${idStr}.png`);
 
     tasks.push(
-      limit(() =>
+      audioLimit(() =>
         generateSceneAudio({
           scene,
           outputPath: audioPath,
@@ -112,7 +115,7 @@ export async function runPrepareStage({
           styleGuide,
         })
       ),
-      limit(async () => {
+      imageLimit(async () => {
         const res = await generateImage(scene.image_prompt, imagePath, {
           aspectRatio: styleGuide.aspect_ratio,
           sceneId: scene.scene_id,
@@ -130,10 +133,23 @@ export async function runPrepareStage({
     );
   }
 
+  // Chờ TẤT CẢ task kết thúc rồi mới đóng client TTS và báo lỗi tổng hợp:
+  // một task lỗi không được cắt ngang stream của các task còn lại.
+  let results;
   try {
-    await Promise.all(tasks);
+    results = await Promise.allSettled(tasks);
   } finally {
     closeTtsClients();
+  }
+  const failures = results.filter((r) => r.status === "rejected");
+  if (failures.length > 0) {
+    const detail = failures
+      .slice(0, 3)
+      .map((f) => String(f.reason?.message || f.reason))
+      .join(" | ");
+    throw new Error(
+      `Prepare thất bại ${failures.length}/${results.length} tác vụ: ${detail}`
+    );
   }
 
   return {
@@ -287,7 +303,10 @@ export async function runRenderStage({
           mergedPath,
           narration: scene.narration,
           audioDuration,
-          totalDuration: audioDuration + SCENE_PADDING_SECONDS,
+          // Dùng thời lượng THỰC của clip đã ghép để phụ đề không trôi dần qua hàng chục cảnh.
+          totalDuration: await getMediaDuration(mergedPath).catch(
+            () => audioDuration + SCENE_PADDING_SECONDS
+          ),
         };
       })
     )

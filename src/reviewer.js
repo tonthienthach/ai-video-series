@@ -71,8 +71,12 @@ export async function runQualityComparison({
   // Tạo thêm bản Clean Cinema (không hardsub) nếu chưa có để so sánh 2 dạng
   let cleanExists = false;
   try {
-    const stat = await fs.stat(cleanCinemaPath);
-    cleanExists = stat.size > 0;
+    // Chỉ coi bản clean là còn dùng được nếu mới hơn bản final (không phải của lần render cũ).
+    const [cleanStat, finalStat] = await Promise.all([
+      fs.stat(cleanCinemaPath),
+      fs.stat(finalHardsubPath),
+    ]);
+    cleanExists = cleanStat.size > 0 && cleanStat.mtimeMs >= finalStat.mtimeMs;
   } catch {
     cleanExists = false;
   }
